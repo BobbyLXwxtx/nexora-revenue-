@@ -48,9 +48,6 @@ param cycleJobDatabaseHost string = '__NOT_CONFIGURED__'
 @description('Database name containing the NEXORA control-plane schema.')
 param cycleJobDatabaseName string = '__NOT_CONFIGURED__'
 
-@description('PostgreSQL login role mapped by the DBA to this scheduled job managed identity.')
-param cycleJobDatabaseUser string = '__NOT_CONFIGURED__'
-
 @description('CA bundle path inside the runtime image. TLS mode is verify-full.')
 param cycleJobDatabaseCaPath string = '/etc/ssl/certs/ca-certificates.crt'
 
@@ -206,7 +203,7 @@ resource apiApp 'Microsoft.Web/sites@2023-12-01' = if (deployResources) {
         }
         {
           name: 'NEXORA_ENGINEERING_INGRESS_DATABASE_SSLROOTCERT'
-          value: '/etc/ssl/certs/ca-certificates.crt'
+          value: engineeringIngressDatabaseCaPath
         }
         {
           name: 'WEBSITE_RUN_FROM_PACKAGE'
@@ -317,7 +314,7 @@ resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enabl
             }
             {
               name: 'NEXORA_DECISION_DATABASE_USER'
-              value: cycleJobDatabaseUser
+              value: cycleJobName
             }
             {
               name: 'NEXORA_DECISION_DATABASE_SSLROOTCERT'

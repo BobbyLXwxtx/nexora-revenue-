@@ -245,7 +245,8 @@ class ContinuousCycleRunner:
                                     "Reconcile an incomplete or ambiguous engineering action",
                                     (
                                         "External execution was not confirmed. Reconcile "
-                                        "using the idempotency key and trusted source-system evidence."
+                                        "using the idempotency key and trusted "
+                                    "source-system evidence."
                                     ),
                                 )
                             )

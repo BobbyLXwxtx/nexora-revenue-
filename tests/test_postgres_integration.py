@@ -30,6 +30,7 @@ def test_authority_grant_controls_persistent_approval_and_is_append_only() -> No
                 """,
                 (grant_id, approver),
             )
+            subject_id = str(uuid4())
             cursor.execute(
                 """
                 INSERT INTO approval_decisions
@@ -37,8 +38,25 @@ def test_authority_grant_controls_persistent_approval_and_is_append_only() -> No
                      decision, rationale, authority_grant_id)
                 VALUES (%s, 'governance_change', %s, %s, %s, 'approved', 'test approval', %s)
                 """,
-                (approval_id, str(uuid4()), requester, approver, grant_id),
+                (approval_id, subject_id, requester, approver, grant_id),
             )
+        from control_plane.persistence import PostgresApprovalReader
+
+        reader = PostgresApprovalReader(connection)
+        persisted = reader.get_approved_decision(
+            approval_id=str(approval_id),
+            subject_type="governance_change",
+            subject_id=subject_id,
+            requested_by=requester,
+        )
+        assert persisted is not None
+        assert persisted.decided_by == approver
+        assert reader.get_approved_decision(
+            approval_id=str(approval_id),
+            subject_type="execution_request",
+            subject_id=subject_id,
+            requested_by=requester,
+        ) is None
         with pytest.raises(RaiseException, match="append-only"):
             with connection.transaction():
                 with connection.cursor() as cursor:

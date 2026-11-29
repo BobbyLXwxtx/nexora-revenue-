@@ -42,7 +42,7 @@ def create_app(environ: Mapping[str, str] | None = None):
         return OutlookDraftDisabledASGI()
 
     required = (
-        "NEXORA_DATABASE_URL",
+        "NEXORA_OUTLOOK_DATABASE_URL",
         "NEXORA_ENTRA_TENANT_ID",
         "NEXORA_ENTRA_CLIENT_ID",
         "NEXORA_ENTRA_CLIENT_SECRET",
@@ -78,7 +78,7 @@ def create_app(environ: Mapping[str, str] | None = None):
     actor_resolver = EntraJWTActorResolver(
         tenant_id=tenant_id, client_id=crm_audience
     )
-    dsn = settings["NEXORA_DATABASE_URL"]
+    dsn = settings["NEXORA_OUTLOOK_DATABASE_URL"]
     mailbox = settings["NEXORA_OUTLOOK_MAILBOX_USER_ID"]
 
     @contextmanager

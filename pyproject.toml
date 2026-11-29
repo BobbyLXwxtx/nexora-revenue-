@@ -7,10 +7,10 @@ name = "nexora-revenue"
 version = "0.1.0"
 description = "Governed internal revenue operations control plane"
 requires-python = ">=3.12"
-dependencies = ["cryptography>=43,<47"]
+dependencies = ["cryptography>=50.0.0,<51"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0,<9", "ruff>=0.6,<1", "psycopg[binary]>=3.2,<4", "httpx>=0.27,<1"]
+dev = ["pytest>=9.0.3,<10", "ruff>=0.6,<1", "psycopg[binary]>=3.2,<4", "httpx>=0.27,<1"]
 server = ["uvicorn[standard]>=0.30,<1"]
 microsoft365 = ["httpx>=0.27,<1", "msal>=1.30,<2"]
 identity = ["PyJWT[crypto]>=2.9,<3"]

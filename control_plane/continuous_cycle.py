@@ -88,7 +88,11 @@ class ActionExecutor(Protocol):
     """Trusted adapter that revalidates approvals and dispatches registered actions."""
 
     def execute(
-        self, *, request: DecisionRequest, result: DecisionResult
+        self,
+        *,
+        request: DecisionRequest,
+        result: DecisionResult,
+        idempotency_key: str,
     ) -> ActionExecutionResult: ...
 
 
@@ -146,16 +150,34 @@ class ContinuousCycleRunner:
         if trigger_source not in {"interval", "event", "manual_replay"}:
             raise ValueError("cycle_trigger_source_invalid")
         started_at = datetime.now(UTC)
-        cycle_id = str(uuid4())
         observations = self._source.collect_due(limit=self._max_observations)
         if len(observations) > self._max_observations:
             raise RuntimeError("cycle_source_exceeded_requested_batch_limit")
+        observation_ids = [item.observation_id for item in observations]
+        if len(observation_ids) != len(set(observation_ids)):
+            raise RuntimeError("cycle_source_returned_duplicate_observations")
+        if observations:
+            cycle_identity = "|".join(
+                (
+                    trigger_source,
+                    *sorted(
+                        f"{item.observation_id}:{item.request.decision_id}"
+                        for item in observations
+                    ),
+                )
+            )
+        else:
+            bucket_minute = (started_at.minute // 15) * 15
+            bucket = started_at.replace(minute=bucket_minute, second=0, microsecond=0)
+            cycle_identity = f"{trigger_source}:empty:{bucket.isoformat()}"
+        cycle_id = str(uuid5(NAMESPACE_URL, "nexora-cycle:" + cycle_identity))
 
         decisions_recorded = 0
         assumptions_recorded = 0
         work_items_created = 0
         executions_completed = 0
         failures: list[str] = []
+        acknowledgements: list[tuple[str, str]] = []
 
         for observation in observations:
             try:
@@ -168,12 +190,12 @@ class ContinuousCycleRunner:
                     assumptions_recorded += 1
 
                 for item in self._follow_up_items(observation, result):
-                    _, inserted = self._ledger.create_work_item(**item)
-                    work_items_created += int(inserted)
+                    self._ledger.create_work_item(**item)
+                    work_items_created += 1
 
                 if result.execute_allowed:
                     if self._executor is None:
-                        _, inserted = self._ledger.create_work_item(
+                        self._ledger.create_work_item(
                             **self._work_item(
                                 observation,
                                 result,
@@ -185,15 +207,26 @@ class ContinuousCycleRunner:
                                 ),
                             )
                         )
-                        work_items_created += int(inserted)
+                        work_items_created += 1
                     else:
+                        idempotency_key = sha256(
+                            (
+                                observation.request.decision_id
+                                + ":"
+                                + observation.request.action.value
+                                + ":"
+                                + observation.request.artifact_digest
+                            ).encode("utf-8")
+                        ).hexdigest()
                         execution = self._executor.execute(
-                            request=observation.request, result=result
+                            request=observation.request,
+                            result=result,
+                            idempotency_key=idempotency_key,
                         )
                         if execution.completed:
                             executions_completed += 1
                         else:
-                            _, inserted = self._ledger.create_work_item(
+                            self._ledger.create_work_item(
                                 **self._work_item(
                                     observation,
                                     result,
@@ -204,11 +237,10 @@ class ContinuousCycleRunner:
                                 ),
                                 )
                             )
-                            work_items_created += int(inserted)
+                            work_items_created += 1
 
-                self._source.acknowledge(
-                    observation_id=observation.observation_id,
-                    decision_id=observation.request.decision_id,
+                acknowledgements.append(
+                    (observation.observation_id, observation.request.decision_id)
                 )
             except Exception as exc:
                 # Keep the observation pending for an idempotent retry.

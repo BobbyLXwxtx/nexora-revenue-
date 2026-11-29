@@ -10,25 +10,42 @@ from integrations.crm.service import CRMActor
 
 
 class EntraJWTActorResolver:
-    """Verify RS256 access tokens against tenant JWKS before constructing CRMActor.
+    """Verify Entra RS256 tokens and bind them to an explicitly allowed client app.
 
-    JWKS retrieval is cached by PyJWKClient. Do not replace this with unverified JWT
-    payload decoding or trust role/identity values supplied in request JSON or headers.
+    JWKS retrieval is cached by PyJWKClient. The token audience identifies this API;
+    the authorized-party claim identifies the client application allowed to call it.
+    Neither request headers nor JSON bodies can supply trusted identity or roles.
     """
+
+    _KNOWN_ROLES = frozenset(
+        {
+            "CEO_OWNER",
+            "ADMINISTRATOR",
+            "CRO",
+            "SALES_MANAGER",
+            "SALES_REPRESENTATIVE",
+            "COMPLIANCE_ADMINISTRATOR",
+            "READ_ONLY_ANALYST",
+        }
+    )
 
     def __init__(
         self,
         *,
         tenant_id: str,
         client_id: str,
+        allowed_client_ids: frozenset[str] | set[str] | None = None,
         key_resolver: Callable[[str], Any] | None = None,
         jwt_decoder: Callable[..., dict[str, Any]] | None = None,
         jwks_client: Any | None = None,
     ) -> None:
         if not tenant_id or not client_id:
             raise ValueError("entra_tenant_and_client_ids_required")
+        if not allowed_client_ids or any(not value for value in allowed_client_ids):
+            raise ValueError("entra_allowed_client_ids_required")
         self._tenant_id = tenant_id
         self._client_id = client_id
+        self._allowed_client_ids = frozenset(allowed_client_ids)
         self._issuer = f"https://login.microsoftonline.com/{tenant_id}/v2.0"
 
         if key_resolver is None or jwt_decoder is None:
@@ -63,7 +80,7 @@ class EntraJWTActorResolver:
                 algorithms=["RS256"],
                 audience=self._client_id,
                 issuer=self._issuer,
-                options={"require": ["exp", "iss", "aud", "sub", "tid"]},
+                options={"require": ["exp", "iss", "aud", "sub", "tid", "azp"]},
             )
         except Exception as exc:
             raise PermissionError("entra_access_token_verification_failed") from exc
@@ -73,6 +90,7 @@ class EntraJWTActorResolver:
         principal_id = claims.get("oid") or claims.get("sub")
         expires_at = claims.get("exp")
         roles = claims.get("roles", [])
+        authorized_party = claims.get("azp")
         if (
             not isinstance(principal_id, str)
             or not principal_id
@@ -86,8 +104,10 @@ class EntraJWTActorResolver:
                 if isinstance(claims.get("aud"), list)
                 else [claims.get("aud")]
             )
+            or not isinstance(authorized_party, str)
+            or authorized_party not in self._allowed_client_ids
             or not isinstance(roles, list)
-            or not all(isinstance(role, str) for role in roles)
+            or not all(isinstance(role, str) and role in self._KNOWN_ROLES for role in roles)
         ):
             raise PermissionError("entra_access_token_claims_invalid")
         return CRMActor(

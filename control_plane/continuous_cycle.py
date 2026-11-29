@@ -6,10 +6,10 @@ a daemon and does not create timers, network listeners, or cloud resources.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
-import json
 from typing import Any, Protocol
 from uuid import NAMESPACE_URL, uuid5
 

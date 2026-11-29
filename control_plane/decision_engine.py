@@ -200,8 +200,10 @@ class GateEvidence:
             char not in "0123456789abcdef" for char in self.artifact_digest
         ):
             raise ValueError("gate_artifact_digest_must_be_sha256")
-        if self.status is GateStatus.PASS and not (self.evidence_ref and self.validator_id):
-            raise ValueError("passed_gate_requires_evidence_and_validator")
+        if self.status in {GateStatus.PASS, GateStatus.FAIL} and not (
+            self.evidence_ref and self.validator_id
+        ):
+            raise ValueError("validated_gate_requires_evidence_and_validator")
         if self.status is GateStatus.MISSING and (self.evidence_ref or self.validator_id):
             raise ValueError("missing_gate_cannot_claim_evidence")
 
@@ -214,6 +216,21 @@ class ReviewerVote:
     evidence_ref: str
     policy_version_id: str
     artifact_digest: str
+
+    def __post_init__(self) -> None:
+        if (
+            self.role not in REVIEWER_ROLES
+            or not self.principal_id
+            or not self.evidence_ref
+            or not self.policy_version_id
+        ):
+            raise ValueError("reviewer_vote_provenance_required")
+        if not isinstance(self.approved, bool):
+            raise ValueError("reviewer_vote_approval_must_be_boolean")
+        if len(self.artifact_digest) != 64 or any(
+            char not in "0123456789abcdef" for char in self.artifact_digest
+        ):
+            raise ValueError("reviewer_vote_artifact_digest_must_be_sha256")
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,8 +277,20 @@ class DecisionRequest:
         ):
             if not isinstance(flag, bool):
                 raise ValueError("decision_penalty_flags_must_be_boolean")
+        if not isinstance(self.confidence, ConfidenceEvidence) or not isinstance(
+            self.risk, RiskEvidence
+        ):
+            raise ValueError("decision_confidence_and_risk_evidence_required")
         _score(self.impact_score, "impact_score")
         _score(self.cost_score, "cost_score")
+        if not isinstance(self.gates, tuple) or not all(
+            isinstance(gate, GateEvidence) for gate in self.gates
+        ):
+            raise ValueError("decision_gate_evidence_must_be_validated")
+        if not isinstance(self.reviewer_votes, tuple) or not all(
+            isinstance(vote, ReviewerVote) for vote in self.reviewer_votes
+        ):
+            raise ValueError("decision_reviewer_votes_must_be_validated")
         names = [gate.name for gate in self.gates]
         if len(names) != len(set(names)):
             raise ValueError("duplicate_gate_evidence")

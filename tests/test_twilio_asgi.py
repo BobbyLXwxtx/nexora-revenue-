@@ -6,6 +6,8 @@ import hashlib
 import hmac
 from urllib.parse import urlencode
 
+import pytest
+
 from integrations.twilio.asgi import TwilioInboundASGI
 from integrations.twilio.inbound import InboundCallController, TwilioSignatureValidator
 
@@ -26,6 +28,20 @@ def sign(token: str, url: str, params: dict[str, str]) -> str:
     return base64.b64encode(digest).decode()
 
 
+def run_asgi(app, scope, body: bytes = b"", headers=None):
+    messages = [{"type": "http.request", "body": body, "more_body": False}]
+    sent: list[dict[str, object]] = []
+
+    async def receive() -> dict[str, object]:
+        return messages.pop(0)
+
+    async def send(message: dict[str, object]) -> None:
+        sent.append(message)
+
+    asyncio.run(app(scope | {"headers": headers or []}, receive, send))
+    return sent
+
+
 def test_asgi_voice_route_checks_signature_and_returns_twiml() -> None:
     token = "test-token"
     url = "https://voice.example.test/webhooks/twilio/voice"
@@ -38,35 +54,18 @@ def test_asgi_voice_route_checks_signature_and_returns_twiml() -> None:
         gather_action_url="https://voice.example.test/webhooks/twilio/gather",
     )
     app = TwilioInboundASGI(controller=controller)
-    messages = [
+    sent = run_asgi(
+        app,
         {
-            "type": "http.request",
-            "body": urlencode(params).encode(),
-            "more_body": False,
-        }
-    ]
-    sent: list[dict[str, object]] = []
-
-    async def receive() -> dict[str, object]:
-        return messages.pop(0)
-
-    async def send(message: dict[str, object]) -> None:
-        sent.append(message)
-
-    asyncio.run(
-        app(
-            {
-                "type": "http",
-                "method": "POST",
-                "path": "/webhooks/twilio/voice",
-                "headers": [
-                    (b"content-type", b"application/x-www-form-urlencoded"),
-                    (b"x-twilio-signature", sign(token, url, params).encode()),
-                ],
-            },
-            receive,
-            send,
-        )
+            "type": "http",
+            "method": "POST",
+            "path": "/webhooks/twilio/voice",
+        },
+        urlencode(params).encode(),
+        [
+            (b"content-type", b"application/x-www-form-urlencoded"),
+            (b"x-twilio-signature", sign(token, url, params).encode()),
+        ],
     )
     assert sent[0]["status"] == 200
     assert b"application/xml" in dict(sent[0]["headers"])[b"content-type"]
@@ -74,34 +73,60 @@ def test_asgi_voice_route_checks_signature_and_returns_twiml() -> None:
 
 
 def test_asgi_rejects_repeated_form_fields() -> None:
-    token = "test-token"
     controller = InboundCallController(
-        validator=TwilioSignatureValidator(token),
+        validator=TwilioSignatureValidator("test-token"),
         lead_intake=Leads(),
         audit=Audit(),
         public_voice_url="https://voice.example.test/webhooks/twilio/voice",
         gather_action_url="https://voice.example.test/webhooks/twilio/gather",
     )
     app = TwilioInboundASGI(controller=controller)
-    messages = [{"type": "http.request", "body": b"CallSid=CA1&CallSid=CA2"}]
-    sent: list[dict[str, object]] = []
-
-    async def receive() -> dict[str, object]:
-        return messages.pop(0)
-
-    async def send(message: dict[str, object]) -> None:
-        sent.append(message)
-
-    asyncio.run(
-        app(
-            {
-                "type": "http",
-                "method": "POST",
-                "path": "/webhooks/twilio/voice",
-                "headers": [(b"content-type", b"application/x-www-form-urlencoded")],
-            },
-            receive,
-            send,
-        )
+    sent = run_asgi(
+        app,
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/webhooks/twilio/voice",
+        },
+        b"CallSid=CA1&CallSid=CA2",
+        [(b"content-type", b"application/x-www-form-urlencoded")],
     )
     assert sent[0]["status"] == 400
+
+
+def test_asgi_rejects_query_strings_and_duplicate_security_headers() -> None:
+    controller = InboundCallController(
+        validator=TwilioSignatureValidator("test-token"),
+        lead_intake=Leads(),
+        audit=Audit(),
+        public_voice_url="https://voice.example.test/webhooks/twilio/voice",
+        gather_action_url="https://voice.example.test/webhooks/twilio/gather",
+    )
+    app = TwilioInboundASGI(controller=controller)
+    base_scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/webhooks/twilio/voice",
+    }
+    headers = [
+        (b"content-type", b"application/x-www-form-urlencoded"),
+        (b"x-twilio-signature", b"one"),
+        (b"x-twilio-signature", b"two"),
+    ]
+    duplicate = run_asgi(app, base_scope, b"", headers)
+    query = run_asgi(app, base_scope | {"query_string": b"foo=bar"}, b"", headers[:2])
+    assert duplicate[0]["status"] == 400
+    assert query[0]["status"] == 400
+
+
+def test_twilio_application_is_disabled_by_default() -> None:
+    from integrations.twilio.application import TwilioDisabledASGI, create_app
+
+    assert isinstance(create_app({}), TwilioDisabledASGI)
+
+
+def test_twilio_application_fails_startup_when_enabled_without_secrets() -> None:
+    from integrations.twilio.application import create_app
+
+    with pytest.raises(RuntimeError, match="missing_required_twilio_configuration"):
+        create_app({"NEXORA_TWILIO_ENABLED": "true"})

@@ -27,7 +27,14 @@ class CRMAccessDenied(PermissionError):
 
 
 class CRMRepository(Protocol):
-    def list_leads(self, *, status: str | None = None, limit: int = 50, offset: int = 0): ...
+    def list_leads(
+        self,
+        *,
+        status: str | None = None,
+        owner_id: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ): ...
 
     def get_lead(self, *, lead_id: str): ...
 
@@ -88,13 +95,22 @@ class CRMLeadService:
         offset: int = 0,
     ):
         self._require(actor, self._SUMMARY_ROLES)
-        leads = self._repository.list_leads(status=status, limit=limit, offset=offset)
+        owner_filter = (
+            actor.principal_id
+            if "SALES_REPRESENTATIVE" in actor.roles
+            and not (actor.roles & self._MANAGER_ROLES)
+            else None
+        )
+        leads = self._repository.list_leads(
+            status=status, owner_id=owner_filter, limit=limit, offset=offset
+        )
         self._audit.append(
             event_id=str(uuid4()),
             event_type="crm.leads.listed",
             actor_id=actor.principal_id,
             payload={
                 "status_filter": status,
+                "owner_filter": owner_filter,
                 "limit": limit,
                 "offset": offset,
                 "result_count": len(leads),

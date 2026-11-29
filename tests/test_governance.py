@@ -33,11 +33,18 @@ def test_amendment_must_keep_artifact_identity_and_change_version() -> None:
     require_new_version(current, new_version)
 
 
-def test_policy_checksum_detects_mutated_content() -> None:
+def test_policy_snapshot_cannot_be_mutated_through_returned_content() -> None:
     version = PolicyVersion.create("CORP-001", "1.0.0", {"rule": "deny"})
-    version.content["rule"] = "allow"
-    assert not version.verify_integrity()
+    detached = version.content
+    detached["rule"] = "allow"
+    assert version.content == {"rule": "deny"}
+    assert version.verify_integrity()
+
+
+def test_policy_checksum_detects_tampered_serialized_content() -> None:
+    version = PolicyVersion.create("CORP-001", "1.0.0", {"rule": "deny"})
+    tampered = PolicyVersion(
+        version.artifact_key, "1.1.0", '{"rule":"allow"}', version.checksum_sha256
+    )
     with pytest.raises(ImmutablePolicyError, match="policy_version_integrity_failed"):
-        require_new_version(
-            PolicyVersion.create("CORP-001", "0.9.0", {"rule": "old"}), version
-        )
+        require_new_version(version, tampered)

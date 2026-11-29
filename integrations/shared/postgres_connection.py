@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
-from typing import Any, Callable
+from collections.abc import Callable, Mapping
+from typing import Any
 
 POSTGRES_SCOPE = "https://ossrdbms-aad.database.windows.net/.default"
 DEFAULT_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt"

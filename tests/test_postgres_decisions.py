@@ -123,16 +123,16 @@ def test_decision_ledger_records_decision_assumption_and_hash_chained_audit() ->
                 "local-dashboard-chart-library",
                 "approved:docs/architecture/ADR-0001-modular-monolith.md",
             )
-        cursor.execute(
-            """
-            SELECT COUNT(*) FROM audit_events
-             WHERE source_system = 'nexora-decision-engine'
-               AND event_type IN ('decision.evaluated', 'decision.assumption_recorded')
-               AND (payload->>'decision_id') = %s
-            """,
-            (request.decision_id,),
-        )
-        assert cursor.fetchone()[0] == 2
+            cursor.execute(
+                """
+                SELECT COUNT(*) FROM audit_events
+                 WHERE source_system = 'nexora-decision-engine'
+                   AND event_type IN ('decision.evaluated', 'decision.assumption_recorded')
+                   AND (payload->>'decision_id') = %s
+                """,
+                (request.decision_id,),
+            )
+            assert cursor.fetchone()[0] == 2
         assert ledger._audit.verify() is True
 
 

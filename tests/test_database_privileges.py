@@ -91,8 +91,6 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
             ("engineering_observations", "SELECT"): False,
             ("decision_evaluations", "SELECT"): False,
             ("crm_leads", "SELECT"): False,
-            ("policy_versions", "SELECT"): False,
-            ("policy_version_activations", "SELECT"): False,
             ("crm_leads", "INSERT"): False,
         },
         "nexora_decision_runtime": {
@@ -150,6 +148,21 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
             cursor.execute(
                 "SELECT has_column_privilege('nexora_decision_runtime', "
                 "'policy_versions', 'checksum_sha256', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_version_activations', 'proposal_id', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_version_activations', 'approval_id', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_version_activations', 'activated_by', 'SELECT')"
             )
             assert cursor.fetchone()[0] is False
 

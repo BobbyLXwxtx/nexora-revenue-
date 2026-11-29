@@ -22,6 +22,8 @@ from control_plane.decision_engine import (
     TargetEnvironment,
 )
 from control_plane.postgres_decisions import PostgresDecisionLedger
+from control_plane.postgres_observations import PostgresEngineeringObservationSource
+from control_plane.continuous_cycle import CycleObservation
 
 DSN = os.environ.get("DATABASE_URL")
 pytestmark = pytest.mark.skipif(DSN is None, reason="DATABASE_URL is required")
@@ -316,6 +318,104 @@ def test_backlog_is_prioritized_and_agent_claims_only_triage_state() -> None:
         assert len(triaged) == 1
         assert triaged[0].last_actor_id == "agent:qa:worker-01"
         assert ledger._audit.verify() is True
+
+
+
+
+def test_persistent_observation_inbox_deduplicates_claims_and_acknowledges_after_cycle() -> None:
+    from control_plane.continuous_cycle import ContinuousCycleRunner
+    from control_plane.postgres_decisions import PostgresDecisionLedger
+
+    request = _request()
+    observation = CycleObservation(
+        observation_id=str(uuid4()),
+        source_ref="engineering-event:github:story-queue-17",
+        request=request,
+    )
+    with _decision_connection() as connection:
+        source = PostgresEngineeringObservationSource(connection)
+        ledger = PostgresDecisionLedger(connection)
+        identity = {
+            "observation": observation,
+            "event_type": "engineering.story.created",
+            "dedupe_key": "github:story:queue-17:created:v1",
+            "publisher_id": "system:engineering:github-webhook",
+        }
+        observation_id, inserted = source.enqueue(**identity)
+        assert inserted is True
+        replay_id, inserted = source.enqueue(**identity)
+        assert replay_id == observation_id
+        assert inserted is False
+
+        with _decision_connection() as second_connection:
+            second_source = PostgresEngineeringObservationSource(second_connection)
+            with pytest.raises(RuntimeError, match="already_active"):
+                second_source.collect_due(limit=10)
+
+        result = ContinuousCycleRunner(
+            source=source,
+            ledger=ledger,
+            max_observations=10,
+        ).run_once(trigger_source="event")
+        assert result.observations_reviewed == 1
+        assert result.decisions_recorded == 1
+        assert result.status == "completed"
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT event.to_state, event.decision_id
+                  FROM engineering_observation_events AS event
+                 WHERE event.observation_id = %s
+                 ORDER BY event.created_at DESC, event.event_id DESC
+                 LIMIT 1
+                """,
+                (UUID(observation_id),),
+            )
+            state, decision_id = cursor.fetchone()
+            assert state == "acknowledged"
+            assert str(decision_id) == request.decision_id
+            cursor.execute(
+                """
+                SELECT COUNT(*) FROM engineering_observations
+                 WHERE dedupe_key = %s
+                """,
+                (identity["dedupe_key"],),
+            )
+            assert cursor.fetchone()[0] == 1
+        assert ledger._audit.verify() is True
+
+
+def test_observation_inbox_rejects_unregistered_events_and_conflicting_replays() -> None:
+    request = _request()
+    observation = CycleObservation(
+        observation_id=str(uuid4()),
+        source_ref="engineering-event:github:story-queue-18",
+        request=request,
+    )
+    with _decision_connection() as connection:
+        source = PostgresEngineeringObservationSource(connection)
+        with pytest.raises(ValueError, match="event_type_not_registered"):
+            source.enqueue(
+                observation=observation,
+                event_type="engineering.unknown.action",
+                dedupe_key="unknown-event",
+                publisher_id="system:engineering:github-webhook",
+            )
+        identity = {
+            "observation": observation,
+            "event_type": "engineering.story.created",
+            "dedupe_key": "github:story:queue-18:created:v1",
+            "publisher_id": "system:engineering:github-webhook",
+        }
+        source.enqueue(**identity)
+        changed = CycleObservation(
+            observation_id=observation.observation_id,
+            source_ref="engineering-event:github:story-queue-18:changed",
+            request=request,
+        )
+        with pytest.raises(ValueError, match="different_content"):
+            source.enqueue(**{**identity, "observation": changed})
 
 
 

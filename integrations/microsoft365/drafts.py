@@ -123,6 +123,7 @@ class DraftOutboxRepository(Protocol):
         template: ApprovedEmailTemplate,
         recipient: str,
         consent_id: str,
+        purpose: str,
         requested_by: str,
     ) -> DraftReservation: ...
 
@@ -214,6 +215,7 @@ class OutlookDraftService:
             template=template,
             recipient=normalized_recipient,
             consent_id=consent_id,
+            purpose=purpose,
             requested_by=actor.principal_id,
         )
         if reservation.status == "created" and reservation.graph_message_id:

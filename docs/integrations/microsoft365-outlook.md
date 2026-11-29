@@ -7,6 +7,7 @@ Draft-only integration code is committed. No Microsoft Entra tenant, app registr
 ## Implemented
 
 - `integrations/microsoft365/graph_mail.py`: Microsoft Graph draft creation only.
+- `integrations/microsoft365/asgi.py` and `application.py`: authenticated `POST /crm/email-drafts` route, disabled by default and mounted by the unified NEXORA ASGI app.
 - `integrations/microsoft365/entra.py`: Entra client-credential token provider using MSAL; credentials are injected and never committed.
 - `integrations/microsoft365/drafts.py`: role-gated service that renders immutable approved templates, checks recorded consent and suppression, reserves an idempotent outbox request, and creates a draft.
 - `integrations/microsoft365/postgres.py`: active template lookup, consent validation, suppression lookup, encrypted recipient storage, HMAC recipient lookup, and persistent draft outbox.
@@ -16,7 +17,7 @@ Draft-only integration code is committed. No Microsoft Entra tenant, app registr
 
 The adapter uses the Microsoft Graph create-message operation, which creates a draft in the mailbox Drafts folder. The documented operation uses `Mail.ReadWrite` permission and returns a created message resource. It does not send the message. See [Microsoft Graph create message](https://learn.microsoft.com/en-us/graph/api/user-post-messages?view=graph-rest-1.0).
 
-There is deliberately no `sendMail` or draft-send method in this integration. Sending an existing draft is a separate Graph operation requiring `Mail.Send`; that permission and operation are not implemented or requested. See [Microsoft Graph send draft](https://learn.microsoft.com/en-us/graph/api/message-send?view=graph-rest-1.0).
+The authenticated API accepts only approved draft request fields and has no send route. There is deliberately no `sendMail` or draft-send method in this integration. Sending an existing draft is a separate Graph operation requiring `Mail.Send`; that permission and operation are not implemented or requested. See [Microsoft Graph send draft](https://learn.microsoft.com/en-us/graph/api/message-send?view=graph-rest-1.0).
 
 Only approved, checksum-verified templates can be rendered. Variables must match the exact approved placeholder set. No model-generated free-form copy is accepted. The template must be linked to an activated immutable policy version and a separate approval decision.
 

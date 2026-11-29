@@ -688,6 +688,7 @@ class DecisionEngine:
             )
 
         if action not in SAFE_AUTONOMOUS_ACTIONS | {
+            ActionType.CODE_MERGE,
             ActionType.DATABASE_MIGRATION,
             ActionType.SANDBOX_INTEGRATION_TEST,
         }:

@@ -1,8 +1,5 @@
 """Fail-closed verification of the PostgreSQL login identity used by each service."""
 
-from typing import Any
-
-
 SERVICE_ROLES = frozenset(
     {
         "nexora_twilio_intake",
@@ -27,7 +24,7 @@ class DatabaseIdentityError(PermissionError):
     """Raised when a connection is not authenticated as its dedicated service identity."""
 
 
-def verify_database_identity(connection: Any, *, expected_service_role: str) -> DatabaseIdentity:
+def verify_database_identity(connection: object, *, expected_service_role: str) -> DatabaseIdentity:
     """Require an unprivileged login inheriting exactly its designated service role.
 
     This deliberately rejects SET ROLE sessions, superusers, role administrators,

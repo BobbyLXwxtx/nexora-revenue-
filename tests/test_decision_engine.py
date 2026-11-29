@@ -1,6 +1,5 @@
-"""Tests for deterministic decision scoring and authority boundaries."""
-
 # ruff: noqa: I001
+"""Tests for deterministic decision scoring and authority boundaries."""
 
 from __future__ import annotations
 

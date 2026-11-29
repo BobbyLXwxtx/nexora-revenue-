@@ -1,3 +1,5 @@
+"""Regression tests for release safety boundaries."""
+
 from pathlib import Path
 
 

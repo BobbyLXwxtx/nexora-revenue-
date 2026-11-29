@@ -6,6 +6,7 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable, ContextManager
 from datetime import date, datetime
+from typing import Protocol
 from urllib.parse import parse_qs
 
 from integrations.crm.service import CRMAccessDenied, CRMActor, CRMLeadService
@@ -15,7 +16,7 @@ ASGISend = Callable[[dict[str, object]], Awaitable[None]]
 ASGIReceive = Callable[[], Awaitable[dict[str, object]]]
 
 
-class ActorResolver(Callable):
+class ActorResolver(Protocol):
     def resolve(self, authorization: str) -> CRMActor: ...
 
 
@@ -89,7 +90,7 @@ class CRMASGI:
                         strict_parsing=False,
                         max_num_fields=8,
                     )
-                    if set(query) - {"status", "limit", "offset"}:
+                    if set(query) - {"status", "limit", "offset"} or any(\n                        len(values) != 1 for values in query.values()\n                    ):
                         return 400, {"error": "query_parameter_not_allowed"}
                     status = query.get("status", [None])[0]
                     limit = self._parse_int(query.get("limit", ["50"])[0], 1, 100)

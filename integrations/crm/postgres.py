@@ -8,7 +8,7 @@ import hmac
 import os
 import re
 from typing import Any, Protocol
-from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from psycopg.types.json import Jsonb
 

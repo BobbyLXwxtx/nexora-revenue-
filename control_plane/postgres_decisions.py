@@ -111,7 +111,6 @@ class PostgresDecisionLedger:
                                result_snapshot, request_snapshot
                           FROM decision_evaluations
                          WHERE decision_id = %s
-                         FOR SHARE
                         """,
                         (decision_uuid,),
                     )
@@ -189,7 +188,6 @@ class PostgresDecisionLedger:
                                artifact_digest, created_by, created_at
                           FROM assumption_records
                          WHERE assumption_id = %s
-                         FOR SHARE
                         """,
                         (assumption_uuid,),
                     )
@@ -289,7 +287,6 @@ class PostgresDecisionLedger:
                                summary
                           FROM autonomous_cycle_runs
                          WHERE cycle_id = %s
-                         FOR SHARE
                         """,
                         (cycle_uuid,),
                     )
@@ -366,7 +363,6 @@ class PostgresDecisionLedger:
                                priority_score, confidence_score, risk_score
                           FROM engineering_work_items
                          WHERE dedupe_key = %s
-                         FOR SHARE
                         """,
                         (dedupe_key,),
                     )
@@ -601,7 +597,7 @@ class PostgresDecisionLedger:
                            evidence_ref, policy_version_id, artifact_digest
                       FROM engineering_work_item_events
                      WHERE event_id = %s
-                     FOR SHARE
+                    
                     """,
                     (event_uuid,),
                 )

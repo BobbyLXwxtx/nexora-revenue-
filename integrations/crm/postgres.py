@@ -253,7 +253,7 @@ class PostgresCrmLeadIntake:
                        COUNT(*) FILTER (WHERE status = 'in_progress')::INTEGER,
                        COUNT(*) FILTER (WHERE status = 'qualified')::INTEGER,
                        COUNT(*) FILTER (WHERE status = 'closed')::INTEGER,
-                       COUNT(*) FILTER (WHERE owner_id IS NULL)::INTEGER
+                       COUNT(*) FILTER (WHERE owner_id = 'sales-operations-queue')::INTEGER
                   FROM crm_leads
                  WHERE (CAST(%s AS TEXT) IS NULL OR owner_id = CAST(%s AS TEXT))
                 """,

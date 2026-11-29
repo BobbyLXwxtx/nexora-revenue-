@@ -17,7 +17,7 @@ def assumption(**overrides) -> AssumptionRecord:
         "scope": "ui_layout",
         "reason": "The approved design system does not prescribe this spacing detail.",
         "decision": "Use the existing spacing token from the approved UI standard.",
-        "source_ref": "approved-standard:design-system:v1",
+        "source_ref": "approved:standard:design-system:v1",
         "confidence_score": 92,
         "policy_version_id": "policy-v1",
         "artifact_digest": "c" * 64,

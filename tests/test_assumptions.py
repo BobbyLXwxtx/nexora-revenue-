@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-from datetime import UTC, datetime
+from dataclasses import FrozenInstanceError
 from uuid import uuid4
 
 import pytest
@@ -33,7 +32,7 @@ def test_safe_assumption_is_frozen_and_append_only() -> None:
     registry = InMemoryAssumptionRegistry()
     registry.append(record)
     assert registry.records == (record,)
-    with pytest.raises(Exception):
+    with pytest.raises(FrozenInstanceError):
         record.topic = "mutated"
     with pytest.raises(ValueError, match="duplicate_assumption_id"):
         registry.append(record)

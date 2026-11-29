@@ -47,6 +47,11 @@ def test_governing_or_high_risk_assumptions_are_rejected(scope: str) -> None:
         assumption(scope=scope)
 
 
+def test_assumption_requires_an_approved_internal_source_reference() -> None:
+    with pytest.raises(ValueError, match="approved_internal_evidence"):
+        assumption(source_ref="unverified:someone-said-so")
+
+
 def test_low_confidence_assumption_is_not_accepted_as_a_default() -> None:
     with pytest.raises(ValueError, match="80_to_100"):
         assumption(confidence_score=79)

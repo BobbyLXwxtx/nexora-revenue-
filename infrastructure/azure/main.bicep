@@ -359,7 +359,7 @@ resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enabl
   }
 }
 
-resource cycleAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployResources && enableCycleJob) {
+resource cycleAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployResources && enableCycleJob && createCycleJobIdentity) {
   name: guid(cycleAcr.id, cycleJob.id, 'AcrPull')
   scope: cycleAcr
   properties: {

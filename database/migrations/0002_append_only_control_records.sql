@@ -1,7 +1,5 @@
 -- Add append-only protection for versioned governance and decision records.
 -- This supplements, but does not replace, restricted database roles and external retention.
-BEGIN;
-
 CREATE OR REPLACE FUNCTION reject_control_record_mutation() RETURNS trigger AS $$
 BEGIN
     RAISE EXCEPTION '% is append-only; create a new version or event', TG_TABLE_NAME;
@@ -28,4 +26,3 @@ CREATE TRIGGER execution_results_no_update_delete
 BEFORE UPDATE OR DELETE ON execution_results
 FOR EACH ROW EXECUTE FUNCTION reject_control_record_mutation();
 
-COMMIT;

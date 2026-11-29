@@ -99,15 +99,16 @@ class PostgresDecisionLedger:
                 cursor.execute(
                     """
                     INSERT INTO assumption_records
-                        (assumption_id, decision_id, topic, reason, decision_text,
+                        (assumption_id, decision_id, topic, scope, reason, decision_text,
                          source_ref, confidence_score, policy_version_id, artifact_digest,
                          created_by, created_at)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         UUID(record.assumption_id),
                         UUID(record.decision_id),
                         record.topic,
+                        record.scope,
                         record.reason,
                         record.decision,
                         record.source_ref,

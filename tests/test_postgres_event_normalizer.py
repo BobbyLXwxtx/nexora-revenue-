@@ -30,7 +30,7 @@ def _connect_as(role: str, password: str):
     return psycopg.connect(make_conninfo(**values))
 
 
-def _create_active_policy() -> str:
+def _create_active_policy(*, expired: bool = False) -> str:
     import psycopg
     from psycopg.types.json import Jsonb
 
@@ -54,13 +54,15 @@ def _create_active_policy() -> str:
                 """
                 INSERT INTO policy_versions
                     (policy_version_id, artifact_id, version, status, effective_at,
-                     content, checksum_sha256, created_by)
-                VALUES (%s, %s, '1.0.0', 'in_review', now() - interval '2 minutes',
+                     expires_at, content, checksum_sha256, created_by)
+                VALUES (%s, %s, '1.0.0', 'in_review', now() - interval '5 minutes',
+                        CASE WHEN %s THEN now() - interval '30 seconds' ELSE NULL END,
                         %s, %s, 'policy-author')
                 """,
                 (
                     version_id,
                     artifact_id,
+                    expired,
                     Jsonb({"decision_framework": "test-only", "allowed_actions": []}),
                     "e" * 64,
                 ),
@@ -197,6 +199,62 @@ def test_authenticated_receipt_becomes_deduplicated_review_task_only() -> None:
                    AND request_payload->>'source_ref' = %s
                 """,
                 (event.source_ref,),
+            )
+            assert cursor.fetchone()[0] == 0
+
+
+
+def test_normalizer_does_not_fall_back_to_an_older_policy_when_latest_is_expired() -> None:
+    _create_active_policy()
+    _create_active_policy(expired=True)
+    delivery_id = str(uuid4())
+    body = json.dumps({"synthetic": "expired-policy"}).encode()
+    event = GitHubEngineeringEvent(
+        delivery_id=delivery_id,
+        repository_full_name=REPOSITORY,
+        provider_event="check_run",
+        provider_action="completed",
+        engineering_event_type="engineering.test.completed",
+        object_kind="check_run",
+        object_number=101,
+        source_ref=f"{REPOSITORY}/check-runs/101/" + "1" * 40,
+        commit_sha="1" * 40,
+        outcome="success",
+        sanitized_payload={
+            "repository": REPOSITORY,
+            "provider_event": "check_run",
+            "action": "completed",
+            "object_kind": "check_run",
+            "object_number": 101,
+            "commit_sha": "1" * 40,
+            "outcome": "success",
+        },
+    )
+    with _connect_as(
+        "nexora_event_ingress_ci", "ci-only-event-ingress-password"
+    ) as ingress_connection:
+        PostgresGitHubReceiptRepository(ingress_connection).record(
+            event=event, raw_body=body
+        )
+
+    receipt_id = str(uuid5(NAMESPACE_URL, f"nexora:github-delivery:{delivery_id}"))
+    dedupe = hashlib.sha256(
+        f"github-external-receipt:{receipt_id}".encode()
+    ).hexdigest()
+    with _connect_as(
+        "nexora_decision_ci", "ci-only-decision-identity-password"
+    ) as decision_connection:
+        normalizer = PostgresExternalEventNormalizer(decision_connection)
+        assert normalizer.process_pending(limit=100) == 0
+        with decision_connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT COUNT(*) FROM engineering_external_receipt_events WHERE receipt_id = %s",
+                (receipt_id,),
+            )
+            assert cursor.fetchone()[0] == 0
+            cursor.execute(
+                "SELECT COUNT(*) FROM engineering_work_items WHERE dedupe_key = %s",
+                (dedupe,),
             )
             assert cursor.fetchone()[0] == 0
 

@@ -9,7 +9,7 @@ Twilio is NEXORA's selected provider for inbound voice. The implementation is in
 - `integrations/twilio/inbound.py`: signature verification, caller disclosure, enquiry capture controller, fail-closed responses.
 - `integrations/twilio/asgi.py`: bounded POST-only ASGI webhook routes, duplicate-header/form rejection, no query-string ambiguity, async thread dispatch.
 - `integrations/twilio/application.py`: environment-driven composition root, request-scoped PostgreSQL connections, disabled by default.
-- `integrations/crm/postgres.py`: encrypted CRM lead persistence, HMAC-keyed idempotency fingerprints, staff-review task creation, idempotent Twilio call audit.
+- `integrations/crm/postgres.py`: encrypted CRM lead persistence, list/detail reads, guarded status/owner updates, HMAC-keyed idempotency fingerprints, staff-review task creation, idempotent Twilio call audit.
 - `database/migrations/0007_crm_inbound_voice.sql`: CRM leads, follow-up tasks, append-only CRM/call events and indexes.
 
 The CRM stores caller number, dialed number, and speech transcript as AES-256-GCM ciphertext. A separate HMAC key fingerprints the request for duplicate detection without storing raw PII or a plain SHA hash. The key material must be supplied through a secret manager; no key is committed. The app refuses to start when enabled without its required database, Twilio, canonical URL, encryption, and fingerprint configuration.

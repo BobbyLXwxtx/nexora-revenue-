@@ -618,63 +618,6 @@ class DecisionEngine:
                 policy_score,
             )
 
-        if action is ActionType.CODE_MERGE:
-            if confidence_score < 90 or risk_score > 25:
-                reasons.append("code_merge_score_threshold_not_met")
-                return self._result(
-                    request,
-                    confidence_score,
-                    risk_score,
-                    Recommendation.CONSENSUS_REVIEW,
-                    False,
-                    True,
-                    False,
-                    approvals,
-                    len(votes),
-                    reasons,
-                    (),
-                    priority,
-                    policy_score,
-                )
-            if len(votes) != len(REVIEWER_ROLES) or approvals < 4:
-                reasons.append("merge_requires_four_of_five_independent_reviewer_votes")
-                return self._result(
-                    request,
-                    confidence_score,
-                    risk_score,
-                    Recommendation.CONSENSUS_REVIEW,
-                    False,
-                    True,
-                    False,
-                    approvals,
-                    len(votes),
-                    reasons,
-                    (),
-                    priority,
-                    policy_score,
-                )
-            recommendation = (
-                Recommendation.EXECUTE
-                if approvals == 5 and confidence_score >= 95 and risk_score <= 20
-                else Recommendation.EXECUTE_WITH_MONITORING
-            )
-            reasons.append("merge_controls_and_independent_review_evidence_passed")
-            return self._result(
-                request,
-                confidence_score,
-                risk_score,
-                recommendation,
-                True,
-                True,
-                False,
-                approvals,
-                len(votes),
-                reasons,
-                (),
-                priority,
-                policy_score,
-            )
-
         if action is ActionType.DATABASE_MIGRATION:
             if confidence_score < 97 or risk_score > 15:
                 reasons.append("database_migration_threshold_not_met")
@@ -770,6 +713,32 @@ class DecisionEngine:
                 (),
                 priority,
                 policy_score,
+            )
+
+        if action is ActionType.CODE_MERGE:
+            if confidence_score < 90 or risk_score > 25:
+                reasons.append("code_merge_score_threshold_not_met")
+                return self._result(
+                    request, confidence_score, risk_score,
+                    Recommendation.CONSENSUS_REVIEW, False, True, False,
+                    approvals, len(votes), reasons, (), priority, policy_score
+                )
+            if len(votes) != len(REVIEWER_ROLES) or approvals < 4:
+                reasons.append("merge_requires_four_of_five_independent_reviewer_votes")
+                return self._result(
+                    request, confidence_score, risk_score,
+                    Recommendation.CONSENSUS_REVIEW, False, True, False,
+                    approvals, len(votes), reasons, (), priority, policy_score
+                )
+            recommendation = (
+                Recommendation.EXECUTE
+                if approvals == 5 and confidence_score >= 95 and risk_score <= 20
+                else Recommendation.EXECUTE_WITH_MONITORING
+            )
+            reasons.append("merge_controls_and_independent_review_evidence_passed")
+            return self._result(
+                request, confidence_score, risk_score, recommendation, True, False, False,
+                approvals, len(votes), reasons, (), priority, policy_score
             )
 
         # Specific action thresholds take precedence over generic consensus bands.

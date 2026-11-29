@@ -17,23 +17,39 @@ _REVIEW_TASKS = {
     ),
     "engineering.implementation.started": (
         "Validate a GitHub commit against its approved story and ADR",
-        "Confirm the commit maps to approved requirements and architecture before any implementation decision.",
+        (
+            "Confirm the commit maps to approved requirements and architecture "
+            "before any implementation decision."
+        ),
     ),
     "engineering.pr.created": (
         "Review a GitHub pull request against approved engineering intent",
-        "Check the approved story, architecture decision, API contract and security manifest. A GitHub pull request is not permission to merge.",
+        (
+            "Check the approved story, architecture decision, API contract and "
+            "security manifest. A GitHub pull request is not permission to merge."
+        ),
     ),
     "engineering.code.reviewed": (
         "Review a GitHub review signal against NEXORA approval policy",
-        "Treat GitHub review state as external evidence only. Verify distinct NEXORA reviewer authority and exact artifact/policy binding; never infer NEXORA approval.",
+        (
+            "Treat GitHub review state as external evidence only. Verify distinct "
+            "NEXORA reviewer authority and exact artifact/policy binding; never "
+            "infer NEXORA approval."
+        ),
     ),
     "engineering.test.completed": (
         "Inspect GitHub CI evidence before any code decision",
-        "Validate the check run, commit, test scope and immutable evidence. A passing check is not merge or release authorization.",
+        (
+            "Validate the check run, commit, test scope and immutable evidence. "
+            "A passing check is not merge or release authorization."
+        ),
     ),
     "engineering.build.completed": (
         "Inspect a GitHub build result before any release decision",
-        "Validate workflow identity, artifact digest, provenance and approved release intent. Do not deploy from this event.",
+        (
+            "Validate workflow identity, artifact digest, provenance and approved "
+            "release intent. Do not deploy from this event."
+        ),
     ),
 }
 

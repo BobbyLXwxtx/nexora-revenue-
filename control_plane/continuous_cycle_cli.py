@@ -45,8 +45,10 @@ def main() -> int:
             ).run_once(trigger_source=trigger)
             payload = asdict(result)
             payload["failures"] = list(result.failures)
-            print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
-            return 1 if result.status in {"failed", "partial"} else 0
+        # Emit success only after the connection context has committed the cycle,
+        # event acknowledgements, audit records and backlog changes.
+        print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
+        return 1 if result.status in {"failed", "partial"} else 0
     except Exception as exc:
         print(
             json.dumps(

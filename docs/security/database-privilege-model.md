@@ -25,7 +25,7 @@ superusers, replication roles, or anyone able to disable triggers.
 | `nexora_consent_admin` | No | Insert consent evidence, revocations, and suppression records through governed compliance workflows |
 | `nexora_template_registry` | No | Insert approved immutable email templates only after policy activation and separate approval |
 
-Production login principals should be separate Entra/workload identities or tightly managed
+The application composition roots require three distinct connection settings: `NEXORA_TWILIO_DATABASE_URL`, `NEXORA_CRM_API_DATABASE_URL`, and `NEXORA_OUTLOOK_DATABASE_URL`. A legacy shared `NEXORA_DATABASE_URL` is not accepted by these services. Each URL must authenticate as its corresponding least-privilege principal; do not point multiple settings at the same login. Production login principals should be separate Entra/workload identities or tightly managed
 service identities. Grant membership only to the specific service principal that requires it.
 Do not grant application logins membership in the migration-owner role.
 

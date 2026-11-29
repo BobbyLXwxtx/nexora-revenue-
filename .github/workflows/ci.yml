@@ -41,7 +41,20 @@ jobs:
       - name: Dependency vulnerability audit
         run: |
           python -m pip install "pip-audit>=2.7,<3"
-          pip-audit --strict
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+          requirements = set(project.get("dependencies", []))
+          for group in project.get("optional-dependencies", {}).values():
+              requirements.update(group)
+          Path("/tmp/nexora-audit-requirements.txt").write_text(
+              "\n".join(sorted(requirements)) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          pip-audit --strict --requirement /tmp/nexora-audit-requirements.txt
       - name: Apply PostgreSQL migrations
         run: python -m control_plane.migrations
       - name: Apply least-privilege service role grants

@@ -58,7 +58,8 @@ CREATE TRIGGER engineering_external_receipt_events_no_truncate
 BEFORE TRUNCATE ON engineering_external_receipt_events
 FOR EACH STATEMENT EXECUTE FUNCTION reject_control_record_truncate();
 
-GRANT SELECT ON engineering_external_event_receipts TO nexora_decision_runtime;
+GRANT SELECT ON engineering_external_event_receipts, policy_versions,
+    policy_version_activations TO nexora_decision_runtime;
 GRANT SELECT, INSERT ON engineering_external_receipt_events TO nexora_decision_runtime;
 REVOKE UPDATE, DELETE, TRUNCATE ON engineering_external_receipt_events
     FROM nexora_decision_runtime;

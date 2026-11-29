@@ -344,10 +344,13 @@ def test_persistent_observation_inbox_deduplicates_claims_and_acknowledges_after
         assert replay_id == observation_id
         assert inserted is False
 
+        held = source.collect_due(limit=10)
+        assert len(held) == 1
         with _decision_connection() as second_connection:
             second_source = PostgresEngineeringObservationSource(second_connection)
             with pytest.raises(RuntimeError, match="already_active"):
                 second_source.collect_due(limit=10)
+        source.release()
 
         result = ContinuousCycleRunner(
             source=source,

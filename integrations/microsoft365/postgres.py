@@ -122,7 +122,7 @@ class PostgresEmailGovernanceRepository:
         purpose: str,
         requested_by: str,
     ) -> DraftReservation:
-        if not all((idempotency_key, request_fingerprint, requested_by)):
+        if not all((idempotency_key, request_fingerprint, purpose, requested_by)):
             raise ValueError("email_outbox_reservation_fields_required")
         recipient_hash = self._recipient_hash(recipient)
         encrypted_recipient = self._protector.protect(

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from uuid import uuid4
-
 import pytest
+from uuid import uuid4
 
 from control_plane.decision_engine import (
     ActionType,

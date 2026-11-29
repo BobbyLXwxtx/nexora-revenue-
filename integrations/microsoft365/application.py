@@ -47,6 +47,7 @@ def create_app(environ: Mapping[str, str] | None = None):
         "NEXORA_ENTRA_CLIENT_ID",
         "NEXORA_ENTRA_CLIENT_SECRET",
         "NEXORA_ENTRA_CRM_API_CLIENT_ID",
+        "NEXORA_ENTRA_ALLOWED_CLIENT_IDS",
         "NEXORA_OUTLOOK_MAILBOX_USER_ID",
         "NEXORA_CRM_ENCRYPTION_KEY",
         "NEXORA_CRM_FINGERPRINT_KEY",

@@ -19,6 +19,7 @@ def test_service_roles_are_non_login_and_non_admin() -> None:
         "nexora_email_draft_runtime",
         "nexora_readonly_analyst",
         "nexora_decision_runtime",
+        "nexora_event_ingress",
     }
     with psycopg.connect(DSN) as connection:
         with connection.cursor() as cursor:
@@ -75,6 +76,15 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
             ("crm_leads", "UPDATE"): False,
             ("crm_follow_up_tasks", "SELECT"): True,
             ("audit_events", "INSERT"): False,
+        },
+        "nexora_event_ingress": {
+            ("engineering_external_event_receipts", "SELECT"): True,
+            ("engineering_external_event_receipts", "INSERT"): True,
+            ("audit_events", "INSERT"): True,
+            ("engineering_observations", "SELECT"): False,
+            ("decision_evaluations", "SELECT"): False,
+            ("crm_leads", "SELECT"): False,
+            ("crm_leads", "INSERT"): False,
         },
         "nexora_decision_runtime": {
             ("decision_evaluations", "SELECT"): True,
@@ -187,6 +197,7 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                 "engineering_work_item_events",
                 "engineering_observations",
                 "engineering_observation_events",
+                "engineering_external_event_receipts",
             ]
             roles = [
                 "nexora_twilio_intake",
@@ -194,6 +205,7 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                 "nexora_email_draft_runtime",
                 "nexora_readonly_analyst",
                 "nexora_decision_runtime",
+                "nexora_event_ingress",
             ]
             for role in roles:
                 for table in immutable:
@@ -238,6 +250,7 @@ def test_service_roles_cannot_create_schema_objects() -> None:
                 "nexora_email_draft_runtime",
                 "nexora_readonly_analyst",
                 "nexora_decision_runtime",
+                "nexora_event_ingress",
             ):
                 cursor.execute(
                     "SELECT has_schema_privilege(%s, 'public', 'CREATE')",

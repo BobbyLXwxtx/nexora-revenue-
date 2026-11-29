@@ -16,6 +16,33 @@
     },
     "appServiceSkuName": {
       "value": "B1"
+    },
+    "enableCycleJob": {
+      "value": false
+    },
+    "cycleJobImage": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "cycleJobAcrName": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "cycleJobAcrServer": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "cycleJobInfrastructureSubnetId": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "cycleJobDatabaseHost": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "cycleJobDatabaseName": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "cycleJobDatabaseUser": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "cycleJobDatabaseCaPath": {
+      "value": "/etc/ssl/certs/ca-certificates.crt"
     }
   }
 }

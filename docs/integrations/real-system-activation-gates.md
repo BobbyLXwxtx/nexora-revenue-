@@ -17,3 +17,13 @@ Design → implementation → synthetic tests → security review → privacy/co
 Passing CI is not production authorization. A connected CRM record, email address, or phone number is not evidence of consent. Any later outbound contact must be separately authorized by policy, consent/suppression evidence, a validated workflow, and the approval matrix.
 
 No paid services, external contact, Twilio number purchase, Azure provisioning, or production deployment are authorized by this repository work.
+
+## Database service identity gate
+
+The repository now includes `database/roles/bootstrap_service_roles.sql` and
+`docs/security/service-role-bootstrap.md`. The bootstrap creates separate
+non-login roles for Twilio intake, CRM API, Outlook draft runtime, and read-only
+reporting. CI applies the script to an ephemeral PostgreSQL database and runs
+negative ACL tests. This is not a live database deployment: an authorized DBA
+must apply it to a separately provisioned database, bind unique login principals,
+and repeat the checks using those actual principals before any service is enabled.

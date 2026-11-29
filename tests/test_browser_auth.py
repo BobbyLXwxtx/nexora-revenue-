@@ -52,4 +52,6 @@ def test_proxy_builds_msalauth_bundle_and_keeps_runtime_configuration_ephemeral(
     assert "NGINX_ENVSUBST_OUTPUT_DIR: /tmp" in compose
     assert "alias /tmp/auth-config.json;" in nginx
     assert "https://login.microsoftonline.com" in nginx
+    assert "location = /webhooks/engineering/github" in nginx
+    assert "zone=engineering_webhooks" in nginx
     assert "script-src 'self'" in nginx

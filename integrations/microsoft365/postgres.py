@@ -208,8 +208,8 @@ class PostgresEmailGovernanceRepository:
                     INSERT INTO email_draft_outbox
                         (idempotency_key, request_fingerprint, template_id, template_version,
                          recipient_email_ciphertext, recipient_email_hmac, consent_id, purpose,
-                         lead_id, requested_by, status)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending')
+                         lead_id, requested_by)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (idempotency_key) DO NOTHING
                     RETURNING idempotency_key
                     """,

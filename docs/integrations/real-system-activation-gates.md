@@ -1,17 +1,19 @@
 # Real-system integration activation gates
 
-This document defines the boundary between implemented adapters and live external actions.
+This document separates committed implementation from live external operation.
 
-| Integration | Implementation baseline | Activation prerequisites |
+| Integration | Implemented baseline | Still required before activation |
 |---|---|---|
-| Internal CRM | Governed CRM port and idempotent lead-intake contract | CRM schema/API, authenticated service identity, permissions, retention, integration tests |
-| Outlook email | Microsoft 365 connector/provider integration design | Mailbox selected, OAuth consent, approved sender identity, CASL consent/suppression checks, human approval and audit |
-| Twilio Voice | Inbound webhook core and signature validation | Twilio account and number, public HTTPS endpoint, secret store, privacy/legal review, webhook configuration, end-to-end test, explicit activation approval |
-| Azure | Target hosting and secrets architecture | Azure subscription, Entra tenant, region/data-residency review, cost estimate and separate spending/deployment approval |
-| Payments | Excluded | No payment modules, providers, credentials, or payment actions may be introduced under current direction |
+| Internal CRM | PostgreSQL lead schema, encrypted inbound lead repository, idempotency, staff-review task, append-only event history | Approved database instance, production role grants, key management/rotation, access and retention review, authenticated CRM user/API |
+| Outlook email | Microsoft 365 / Outlook integration direction only | Mailbox connection, OAuth consent, approved sender, CASL consent and suppression controls, human approval, audit and delivery tests |
+| Twilio Voice | Signed inbound webhook controller, bounded ASGI endpoints, disabled-by-default app, encrypted CRM handoff, call audit | Twilio account/number, secret store, public HTTPS hosting, privacy/legal review, approved caller notice/retention, sandbox test, explicit operational activation |
+| Azure | Azure target architecture | Subscription, Entra tenant, region/data-residency review, cost estimate, separate spending and deployment approval |
+| Payments | Excluded | No payment providers, credentials, APIs, billing execution, or payment actions |
 
 ## Approval sequence
 
-Design → implementation → synthetic tests → security review → privacy/compliance review → integration sandbox (if separately authorized) → operational readiness review → explicit activation authorization. Passing CI is not production authorization.
+Design → implementation → synthetic tests → security review → privacy/compliance review → separately authorized integration sandbox → operational readiness review → explicit activation approval.
 
-No adapter may infer consent from possession of a phone number or email address. CRM presence is not consent. A real action must be checked against current policy, workflow state, approval authority, consent/suppression evidence, data provenance, and idempotency requirements immediately before execution.
+Passing CI is not production authorization. A connected CRM record, email address, or phone number is not evidence of consent. Any later outbound contact must be separately authorized by policy, consent/suppression evidence, a validated workflow, and the approval matrix.
+
+No paid services, external contact, Twilio number purchase, Azure provisioning, or production deployment are authorized by this repository work.

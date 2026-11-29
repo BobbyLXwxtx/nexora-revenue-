@@ -180,6 +180,7 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                 "nexora_crm_api",
                 "nexora_email_draft_runtime",
                 "nexora_readonly_analyst",
+                "nexora_decision_runtime",
             ]
             for role in roles:
                 for table in immutable:

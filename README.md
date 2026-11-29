@@ -7,7 +7,8 @@ Internal-first revenue operations platform for NEXORA AI.
 - Hosting target: Microsoft Azure, later; no cloud resources are provisioned.
 - CRM: internal PostgreSQL CRM with encrypted inbound lead intake, idempotency, provenance, staff-review tasks, and append-only event history.
 - Voice: Twilio inbound-only adapter and ASGI app; disabled by default and not connected to a live account.
-- Email: Microsoft 365 / Outlook integration is a planned real-system connection; mailbox connection and send permissions remain separate activation gates.
+- Email: Microsoft Graph / Outlook draft-only adapter with Entra token provider, approved-template enforcement, consent/suppression checks, and persistent reconciliation outbox. Sending is not implemented.
+- Azure: deployment-disabled Bicep baseline for App Service, Key Vault, Log Analytics, and Application Insights; no resources are provisioned.
 - Development: local-first Python modular monolith; PostgreSQL is the target data store.
 - Governance: zero-drift policy hierarchy, fail-closed controls, finite-state workflows, separation of duties, and auditable approvals.
 - Payments: explicitly excluded; no payment providers, credentials, or payment actions.
@@ -29,7 +30,7 @@ Requires Python 3.12+ and PostgreSQL 16 for database integration tests.
 ```powershell
 py -3.12 -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
-python -m pip install -e ".[dev,postgres,server]"
+python -m pip install -e ".[dev,postgres,server,microsoft365]"
 python -m control_plane.migrations
 pytest
 ```
@@ -42,4 +43,4 @@ uvicorn integrations.twilio.application:app --host 127.0.0.1 --port 8000
 
 Never expose the local development server publicly. Use a secret manager for the Twilio auth token, AES-256 CRM encryption key, and separate HMAC fingerprint key. Do not put real secrets in `.env.example`.
 
-See [Zero-Drift Governance](docs/governance/zero-drift-policy.md), [ADR-0001](docs/architecture/ADR-0001-modular-monolith.md), [ADR-0002](docs/architecture/ADR-0002-twilio-inbound-voice.md), and the [Twilio inbound voice runbook](docs/integrations/twilio-inbound-voice.md).
+See the [Outlook draft integration](docs/integrations/microsoft365-outlook.md), [Azure infrastructure baseline](infrastructure/azure/README.md), [Twilio inbound voice runbook](docs/integrations/twilio-inbound-voice.md), [Zero-Drift Governance](docs/governance/zero-drift-policy.md), [ADR-0001](docs/architecture/ADR-0001-modular-monolith.md), [ADR-0002](docs/architecture/ADR-0002-twilio-inbound-voice.md), and the [Twilio inbound voice runbook](docs/integrations/twilio-inbound-voice.md).

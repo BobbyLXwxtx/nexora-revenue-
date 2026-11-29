@@ -31,13 +31,16 @@ def create_app(environ: Mapping[str, str] | None = None):
         if not settings.get("NEXORA_ENGINEERING_INGRESS_DATABASE_URL", "").strip():
             raise RuntimeError("engineering_ingress_database_url_not_configured")
     elif auth_mode == "entra":
-        if not all(
-            settings.get(key, "").strip()
-            for key in (
-                "NEXORA_ENGINEERING_INGRESS_DATABASE_HOST",
-                "NEXORA_ENGINEERING_INGRESS_DATABASE_NAME",
-                "NEXORA_ENGINEERING_INGRESS_DATABASE_USER",
-            )
+        database_values = (
+            "NEXORA_ENGINEERING_INGRESS_DATABASE_HOST",
+            "NEXORA_ENGINEERING_INGRESS_DATABASE_NAME",
+            "NEXORA_ENGINEERING_INGRESS_DATABASE_USER",
+        )
+        if not all(settings.get(key, "").strip() for key in database_values):
+            raise RuntimeError("engineering_ingress_managed_identity_configuration_missing")
+        if any(
+            settings[key].strip() == "__NOT_CONFIGURED__"
+            for key in database_values
         ):
             raise RuntimeError("engineering_ingress_managed_identity_configuration_missing")
     else:

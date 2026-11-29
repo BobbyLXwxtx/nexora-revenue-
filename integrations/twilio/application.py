@@ -39,7 +39,7 @@ def create_app(environ: Mapping[str, str] | None = None):
         return TwilioDisabledASGI()
 
     required = (
-        "NEXORA_DATABASE_URL",
+        "NEXORA_TWILIO_DATABASE_URL",
         "NEXORA_TWILIO_AUTH_TOKEN",
         "NEXORA_TWILIO_VOICE_WEBHOOK_URL",
         "NEXORA_TWILIO_GATHER_WEBHOOK_URL",
@@ -50,7 +50,7 @@ def create_app(environ: Mapping[str, str] | None = None):
     if missing:
         raise RuntimeError("missing_required_twilio_configuration:" + ",".join(missing))
 
-    dsn = settings["NEXORA_DATABASE_URL"]
+    dsn = settings["NEXORA_TWILIO_DATABASE_URL"]
     token = settings["NEXORA_TWILIO_AUTH_TOKEN"]
     voice_url = settings["NEXORA_TWILIO_VOICE_WEBHOOK_URL"]
     gather_url = settings["NEXORA_TWILIO_GATHER_WEBHOOK_URL"]

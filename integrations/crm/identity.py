@@ -77,6 +77,14 @@ class EntraJWTActorResolver:
             not isinstance(principal_id, str)
             or not principal_id
             or not isinstance(expires_at, (int, float))
+            or expires_at <= datetime.now(UTC).timestamp()
+            or claims.get("iss") != self._issuer
+            or claims.get("tid") != self._tenant_id
+            or self._client_id not in (
+                claims.get("aud")
+                if isinstance(claims.get("aud"), list)
+                else [claims.get("aud")]
+            )
             or not isinstance(roles, list)
             or not all(isinstance(role, str) for role in roles)
         ):

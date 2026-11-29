@@ -6,6 +6,7 @@ SERVICE_ROLES = frozenset(
         "nexora_crm_api",
         "nexora_email_draft_runtime",
         "nexora_readonly_analyst",
+        "nexora_decision_runtime",
     }
 )
 

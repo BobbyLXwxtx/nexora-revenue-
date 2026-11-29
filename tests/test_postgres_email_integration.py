@@ -216,7 +216,7 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
         ) == str(consent_id)
         assert not repository.is_suppressed(recipient=recipient)
 
-        fingerprint = fingerprinter.fingerprint(b"email-draft-request\0synthetic-request")
+        fingerprint = fingerprinter.fingerprint(value=b"email-draft-request\0synthetic-request")
         first = repository.reserve(
             idempotency_key="draft-test-001",
             request_fingerprint=fingerprint,

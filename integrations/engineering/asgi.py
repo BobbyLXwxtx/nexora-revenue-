@@ -9,6 +9,7 @@ from contextlib import AbstractContextManager
 
 from integrations.engineering.github_webhooks import (
     GitHubWebhookVerifier,
+    PostgresGitHubReceiptRepository,
     ReceiptConflict,
     WebhookRejected,
     parse_signed_github_event,

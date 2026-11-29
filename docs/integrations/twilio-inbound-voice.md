@@ -2,24 +2,19 @@
 
 ## Decision and boundary
 
-Twilio is the selected provider for NEXORA inbound voice. This integration is inbound-only. It contains no Twilio REST client, outbound dial capability, SMS capability, payment API, call recording, or transcription recording. Speech recognition is used only to capture the caller's live enquiry through Twilio `<Gather>`; it is not an audio recording.
+Twilio is the selected provider for NEXORA inbound voice. This integration is inbound-only. It contains no Twilio REST client, outbound dial capability, SMS capability, payment API, call recording, or audio storage. Speech recognition is used only to capture the caller's live enquiry through Twilio `<Gather>`; it is not an audio recording.
 
-The webhook core is framework agnostic in `integrations/twilio/inbound.py`. A future HTTP adapter must:
+The webhook core is in `integrations/twilio/inbound.py`; the mountable HTTP boundary is `integrations/twilio/asgi.py` (`TwilioInboundASGI`). The ASGI app exposes POST-only voice and gather paths, enforces a 64 KiB default body limit, requires URL-encoded form content, rejects repeated fields, and validates `X-Twilio-Signature` through the controller before accepting the event. Mount it into the future NEXORA ASGI server with the exact canonical HTTPS URLs supplied to the controller.
 
-1. Expose the configured HTTPS voice and gather endpoints.
-2. Parse `application/x-www-form-urlencoded` fields without silently dropping repeated or malformed values.
-3. Pass the exact externally configured URL (scheme, host, path, and query string) to signature validation. Do not trust arbitrary `Forwarded` or `X-Forwarded-*` headers to construct it. Configure a trusted proxy explicitly.
-4. Read `X-Twilio-Signature` and validate before processing any request.
-5. Return the controller's status, content type, and body without modifying TwiML.
-6. Apply request size limits, rate limits, TLS, timeouts, and safe error handling. Never log auth tokens, full webhook bodies, speech text, or full caller numbers.
+The hosting layer must still apply TLS, rate limiting, request timeouts, trusted-proxy configuration, health checks, and safe operational logging. The validator uses the exact configured external URL; do not construct that URL from arbitrary `Forwarded` or `X-Forwarded-*` headers. If Twilio URL query parameters are used, include the exact query string in the configured canonical URL. Do not silently rewrite the URL between Twilio and the application.
 
 ## Call flow
 
-`Twilio inbound call → HTTPS webhook → signature verification → AI disclosure → speech Gather → signature verification → validated enquiry → governed CRM LeadIntakePort → append-only audit event → caller confirmation`.
+`Twilio inbound call → HTTPS ASGI endpoint → signature verification → AI disclosure → speech Gather → signature verification → validated enquiry → governed CRM LeadIntakePort → append-only audit event → caller confirmation`.
 
 The AI assistant identifies itself at the beginning. It only captures an enquiry and passes it to staff. It must not quote prices, promise availability, book appointments, make service guarantees, collect card/banking data, or make contractual commitments. No call recording is enabled. If CRM handoff fails, the webhook returns a retry message and a failure audit event; it must not claim the enquiry was saved.
 
-`LeadIntakePort.capture_inbound_enquiry` must be implemented by the internal CRM service. It must be idempotent on `(provider, provider_event_id)` (CallSid), validate and normalize phone numbers, classify and minimize personal information, attach source/provenance metadata, and create a staff-review task. It must not directly trigger outbound email, SMS, or calls. A CRM record is not a permission to contact someone.
+`LeadIntakePort.capture_inbound_enquiry` is the integration contract for the internal CRM service. The concrete CRM repository and production data-protection controls remain a separate implementation gate. It must be idempotent on `(provider, provider_event_id)` (Twilio CallSid), validate and normalize phone numbers, classify and minimize personal information, attach source/provenance metadata, and create a staff-review task. It must not directly trigger outbound email, SMS, or calls. A CRM record is not a permission to contact someone.
 
 `CallAuditPort` must append an event to the NEXORA audit chain. Audit payloads should contain event IDs, event type, outcome, timestamps, and minimal references; do not store full phone numbers or raw speech in ordinary logs. Retention and restricted access must be approved before live use.
 
@@ -43,7 +38,10 @@ Before accepting real callers, obtain qualified review of the precise call flow 
 
 ## Testing
 
-`tests/test_twilio_inbound.py` covers signature rejection, caller disclosure, no recording/dial TwiML, CRM handoff, CRM outage behavior, invalid caller number rejection, and signature tampering. Tests use synthetic values and do not contact Twilio.
+- `tests/test_twilio_inbound.py`: signature rejection, caller disclosure, no recording/dial TwiML, CRM handoff, CRM outage behavior, invalid caller number rejection, and signature tampering.
+- `tests/test_twilio_asgi.py`: route behavior, signed request, XML response, and repeated-field rejection.
+
+Tests use synthetic values and do not contact Twilio.
 
 ## Explicitly not authorized
 

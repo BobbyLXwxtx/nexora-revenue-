@@ -5,8 +5,8 @@ Internal-first revenue operations platform for NEXORA AI.
 ## Engineering baseline
 
 - Hosting target: Microsoft Azure, later; no cloud resources are provisioned.
-- CRM: lightweight internal CRM; inbound enquiry intake is a governed integration boundary.
-- Voice: Twilio inbound-only adapter; live activation remains gated by CRM, privacy, security, and operational approvals.
+- CRM: internal PostgreSQL CRM with encrypted inbound lead intake, idempotency, provenance, staff-review tasks, and append-only event history.
+- Voice: Twilio inbound-only adapter and ASGI app; disabled by default and not connected to a live account.
 - Email: Microsoft 365 / Outlook integration is a planned real-system connection; mailbox connection and send permissions remain separate activation gates.
 - Development: local-first Python modular monolith; PostgreSQL is the target data store.
 - Governance: zero-drift policy hierarchy, fail-closed controls, finite-state workflows, separation of duties, and auditable approvals.
@@ -18,19 +18,28 @@ Agents execute approved business logic; they do not create policy, strategy, fac
 
 Request → Policy → Workflow → Handler → Validation → Approval → Action → Audit.
 
-Missing, invalid, untrusted, or unapproved evidence must fail closed. No agent may bypass a workflow state or approve its own request. Twilio inbound webhooks must validate `X-Twilio-Signature`; enquiry intake must be idempotent and routed through the internal CRM boundary. No outbound AI calls, SMS, or recording are implemented.
+Missing, invalid, untrusted, or unapproved evidence must fail closed. No agent may bypass a workflow state or approve its own request. Twilio inbound webhooks validate `X-Twilio-Signature`; CRM intake encrypts caller and enquiry fields, deduplicates by Twilio CallSid, creates a staff-review task, and leaves contact permission unknown. No outbound AI calls, SMS, recording, or payment functions are implemented.
 
 This repository is not a deployed product. No Azure resources, paid services, production credentials, prospect outreach, outbound AI calls, customer commitments, payment collection, or production actions are authorized by this code commit.
 
 ## Local development
 
-Requires Python 3.12+.
+Requires Python 3.12+ and PostgreSQL 16 for database integration tests.
 
 ```powershell
 py -3.12 -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,postgres,server]"
+python -m control_plane.migrations
 pytest
 ```
+
+The Twilio ASGI entry point is `integrations.twilio.application:app`. It returns HTTP 503 while `NEXORA_TWILIO_ENABLED=false`. Do not enable it until the activation gates in the runbook are approved and all required secrets and database access are configured. When separately authorized for a local integration test, run:
+
+```powershell
+uvicorn integrations.twilio.application:app --host 127.0.0.1 --port 8000
+```
+
+Never expose the local development server publicly. Use a secret manager for the Twilio auth token, AES-256 CRM encryption key, and separate HMAC fingerprint key. Do not put real secrets in `.env.example`.
 
 See [Zero-Drift Governance](docs/governance/zero-drift-policy.md), [ADR-0001](docs/architecture/ADR-0001-modular-monolith.md), [ADR-0002](docs/architecture/ADR-0002-twilio-inbound-voice.md), and the [Twilio inbound voice runbook](docs/integrations/twilio-inbound-voice.md).

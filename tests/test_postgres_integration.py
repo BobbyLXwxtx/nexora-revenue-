@@ -527,9 +527,9 @@ def test_crm_pipeline_metrics_are_aggregated_without_decrypting_personal_data() 
                     (lead_id, source_system, source_event_id, source_channel,
                      caller_e164_ciphertext, dialed_number_ciphertext,
                      enquiry_text_ciphertext, request_fingerprint,
-                     classification, provenance)
+                     classification, provenance, owner_id)
                 VALUES (%s, 'twilio', %s, 'inbound_voice',
-                        %s, %s, %s, %s, 'personal', %s)
+                        %s, %s, %s, %s, 'personal', %s, NULL)
                 """,
                 (
                     lead_id,

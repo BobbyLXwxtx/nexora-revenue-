@@ -163,9 +163,7 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
             cursor.execute(
                 "SELECT has_schema_privilege('nexora_engineering_approver', 'public', 'CREATE')"
             )
-            assert cursor.fetchone()[0] is False, (
-                    f"{role} unexpectedly has {privilege} on {table}.{column}"
-                )
+            assert cursor.fetchone()[0] is False
 
             immutable = [
                 "policy_versions",

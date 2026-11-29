@@ -20,6 +20,9 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_decision_runtime') THEN
         CREATE ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_event_ingress') THEN
+        CREATE ROLE nexora_event_ingress NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_engineering_approver') THEN
         CREATE ROLE nexora_engineering_approver NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
     END IF;
@@ -31,6 +34,7 @@ ALTER ROLE nexora_crm_api NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 ALTER ROLE nexora_email_draft_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 ALTER ROLE nexora_readonly_analyst NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 ALTER ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+ALTER ROLE nexora_event_ingress NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 ALTER ROLE nexora_engineering_approver NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM nexora_engineering_approver;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM nexora_engineering_approver;
@@ -43,7 +47,8 @@ DO $database_connect$
 BEGIN
     EXECUTE format(
         'GRANT CONNECT ON DATABASE %I TO nexora_twilio_intake, nexora_crm_api, '
-        || 'nexora_email_draft_runtime, nexora_readonly_analyst, nexora_decision_runtime',
+        || 'nexora_email_draft_runtime, nexora_readonly_analyst, nexora_decision_runtime, '
+        || 'nexora_event_ingress',
         current_database()
     );
 END
@@ -53,7 +58,8 @@ GRANT USAGE ON SCHEMA public TO
     nexora_crm_api,
     nexora_email_draft_runtime,
     nexora_readonly_analyst,
-    nexora_decision_runtime;
+    nexora_decision_runtime,
+    nexora_event_ingress;
 
 -- Twilio can insert immutable inbound records and inspect only its idempotency key.
 GRANT SELECT (lead_id, source_system, source_event_id, request_fingerprint)
@@ -104,6 +110,10 @@ GRANT SELECT, INSERT ON decision_evaluations, assumption_records,
 GRANT SELECT, INSERT ON audit_events TO nexora_decision_runtime;
 GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq
     TO nexora_decision_runtime;
+GRANT SELECT, INSERT ON engineering_external_event_receipts, audit_events
+    TO nexora_event_ingress;
+GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq
+    TO nexora_event_ingress;
 
 -- No service identity may mutate governance decisions or authority records.
 REVOKE ALL ON policy_artifacts, policy_versions, approval_decisions,
@@ -112,7 +122,7 @@ REVOKE ALL ON policy_artifacts, policy_versions, approval_decisions,
     workflow_definitions, workflow_instances, workflow_transition_events,
     execution_requests, execution_results
     FROM nexora_twilio_intake, nexora_crm_api,
-         nexora_email_draft_runtime, nexora_readonly_analyst, nexora_decision_runtime;
+         nexora_email_draft_runtime, nexora_readonly_analyst, nexora_decision_runtime, nexora_event_ingress;
 
 -- Service roles are not owners and cannot create schema objects or administer roles.
 REVOKE CREATE ON SCHEMA public FROM

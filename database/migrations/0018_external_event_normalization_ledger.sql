@@ -36,8 +36,14 @@ BEGIN
           FROM policy_version_activations AS activation
           JOIN policy_versions AS version
             ON version.policy_version_id = activation.policy_version_id
-         WHERE activation.policy_version_id = NEW.policy_version_id
-           AND activation.effective_at <= NEW.created_at
+         WHERE activation.activation_id = (
+               SELECT latest.activation_id
+                 FROM policy_version_activations AS latest
+                WHERE latest.effective_at <= NEW.created_at
+                ORDER BY latest.effective_at DESC, latest.created_at DESC
+                LIMIT 1
+         )
+           AND activation.policy_version_id = NEW.policy_version_id
            AND (version.expires_at IS NULL OR version.expires_at > NEW.created_at)
     ) THEN
         RAISE EXCEPTION 'external_receipt_normalization_requires_active_policy';

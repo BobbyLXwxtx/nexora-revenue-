@@ -8,7 +8,7 @@ import json
 import re
 from dataclasses import dataclass
 from typing import Any
-from uuid import UUID, NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from control_plane.postgres_audit import PostgresAuditSink
 from integrations.shared.database_identity import verify_database_identity

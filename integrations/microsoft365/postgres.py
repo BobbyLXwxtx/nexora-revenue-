@@ -119,6 +119,7 @@ class PostgresEmailGovernanceRepository:
         template: ApprovedEmailTemplate,
         recipient: str,
         consent_id: str,
+        purpose: str,
         requested_by: str,
     ) -> DraftReservation:
         if not all((idempotency_key, request_fingerprint, requested_by)):
@@ -130,12 +131,69 @@ class PostgresEmailGovernanceRepository:
         with self._connection.transaction():
             with self._connection.cursor() as cursor:
                 cursor.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                    (recipient_hash,),
+                )
+                cursor.execute(
+                    """
+                    SELECT c.consent_id
+                      FROM email_consent_records c
+                     WHERE c.consent_id = %s
+                       AND c.recipient_email_hmac = %s
+                       AND c.purpose = %s
+                       AND c.granted_at <= now()
+                       AND (c.expires_at IS NULL OR c.expires_at > now())
+                       AND NOT EXISTS (
+                           SELECT 1 FROM email_consent_revocations r
+                            WHERE r.consent_id = c.consent_id
+                       )
+                     FOR SHARE OF c
+                    """,
+                    (consent_id, recipient_hash, purpose),
+                )
+                if cursor.fetchone() is None:
+                    raise PermissionError("email_consent_evidence_missing_or_inactive")
+                cursor.execute(
+                    """
+                    SELECT EXISTS (
+                        SELECT 1 FROM email_suppression_records
+                         WHERE recipient_email_hmac = %s
+                    )
+                    """,
+                    (recipient_hash,),
+                )
+                if cursor.fetchone()[0]:
+                    raise PermissionError("email_recipient_suppressed")
+                cursor.execute(
+                    """
+                    SELECT 1
+                      FROM approved_email_templates t
+                      JOIN policy_versions p
+                        ON p.policy_version_id = t.policy_version_id
+                      JOIN policy_version_activations a
+                        ON a.policy_version_id = p.policy_version_id
+                      JOIN approval_decisions d
+                        ON d.approval_id = t.approval_id
+                       AND d.subject_type = 'email_template'
+                       AND d.subject_id = t.template_id::text
+                       AND d.policy_version_id = p.policy_version_id
+                       AND d.decision = 'approved'
+                     WHERE t.template_id = %s
+                       AND t.version = %s
+                       AND a.effective_at <= now()
+                       AND (p.expires_at IS NULL OR p.expires_at > now())
+                    """,
+                    (template.template_id, template.version),
+                )
+                if cursor.fetchone() is None:
+                    raise PermissionError("approved_email_template_inactive")
+                cursor.execute(
                     """
                     INSERT INTO email_draft_outbox
                         (idempotency_key, request_fingerprint, template_id, template_version,
-                         recipient_email_ciphertext, recipient_email_hmac, consent_id,
+                         recipient_email_ciphertext, recipient_email_hmac, consent_id, purpose,
                          requested_by, status)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'pending')
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending')
                     ON CONFLICT (idempotency_key) DO NOTHING
                     RETURNING idempotency_key
                     """,
@@ -147,6 +205,7 @@ class PostgresEmailGovernanceRepository:
                         encrypted_recipient,
                         recipient_hash,
                         consent_id,
+                        purpose,
                         requested_by,
                     ),
                 )

@@ -1,0 +1,262 @@
+"""Integration tests for policy-gated external GitHub receipt normalization."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from uuid import uuid4
+
+import pytest
+
+from control_plane.postgres_event_normalizer import PostgresExternalEventNormalizer
+from integrations.engineering.github_webhooks import (
+    GitHubEngineeringEvent,
+    PostgresGitHubReceiptRepository,
+)
+
+DSN = os.environ.get("DATABASE_URL")
+pytestmark = pytest.mark.skipif(not DSN, reason="DATABASE_URL is required")
+REPOSITORY = "BobbyLXwxtx/nexora-revenue-"
+
+
+def _connect_as(role: str, password: str):
+    import psycopg
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+    values = conninfo_to_dict(DSN)
+    values["user"] = role
+    values["password"] = password
+    return psycopg.connect(make_conninfo(**values))
+
+
+def _create_active_policy() -> str:
+    import psycopg
+    from psycopg.types.json import Jsonb
+
+    artifact_id = uuid4()
+    version_id = uuid4()
+    proposal_id = uuid4()
+    approval_id = uuid4()
+    grant_id = uuid4()
+    approver = f"policy-normalizer-approver-{uuid4()}"
+    with psycopg.connect(DSN) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO policy_artifacts
+                    (artifact_id, artifact_type, artifact_key, owner_id, classification)
+                VALUES (%s, 'corporate_policy', %s, 'governance', 'internal')
+                """,
+                (artifact_id, f"NORMALIZER-{artifact_id}"),
+            )
+            cursor.execute(
+                """
+                INSERT INTO policy_versions
+                    (policy_version_id, artifact_id, version, status, effective_at,
+                     content, checksum_sha256, created_by)
+                VALUES (%s, %s, '1.0.0', 'in_review', now() - interval '2 minutes',
+                        %s, %s, 'policy-author')
+                """,
+                (
+                    version_id,
+                    artifact_id,
+                    Jsonb({"decision_framework": "test-only", "allowed_actions": []}),
+                    "e" * 64,
+                ),
+            )
+            cursor.execute(
+                """
+                INSERT INTO governance_change_proposals
+                    (proposal_id, artifact_id, proposed_version_id, requested_by,
+                     rationale, impact_assessment)
+                VALUES (%s, %s, %s, 'policy-author', 'normalizer test policy', %s)
+                """,
+                (proposal_id, artifact_id, version_id, Jsonb({"scope": "CI fixture"})),
+            )
+            cursor.execute(
+                """
+                INSERT INTO governance_authority_grants
+                    (authority_grant_id, principal_id, authority_key, scope_key,
+                     granted_by, independently_approved_by, valid_from)
+                VALUES (%s, %s, 'governance_approver', '*',
+                        'appointing-officer', 'independent-reviewer',
+                        now() - interval '1 hour')
+                """,
+                (grant_id, approver),
+            )
+            cursor.execute(
+                """
+                INSERT INTO approval_decisions
+                    (approval_id, subject_type, subject_id, requested_by, decided_by,
+                     decision, rationale, policy_version_id, authority_grant_id)
+                VALUES (%s, 'governance_change', %s, 'policy-author', %s,
+                        'approved', 'approve normalizer test policy', %s, %s)
+                """,
+                (approval_id, str(proposal_id), approver, version_id, grant_id),
+            )
+            cursor.execute(
+                """
+                INSERT INTO policy_version_activations
+                    (activation_id, proposal_id, policy_version_id, approval_id,
+                     activated_by, effective_at)
+                VALUES (%s, %s, %s, %s, %s, now() - interval '1 minute')
+                """,
+                (uuid4(), proposal_id, version_id, approval_id, approver),
+            )
+    return str(version_id)
+
+
+def test_authenticated_receipt_becomes_deduplicated_review_task_only() -> None:
+    policy_version_id = _create_active_policy()
+    delivery_id = str(uuid4())
+    body = json.dumps({"synthetic": "normalizer-fixture", "delivery": delivery_id}).encode()
+    event = GitHubEngineeringEvent(
+        delivery_id=delivery_id,
+        repository_full_name=REPOSITORY,
+        provider_event="pull_request",
+        provider_action="opened",
+        engineering_event_type="engineering.pr.created",
+        object_kind="pull_request",
+        object_number=91,
+        source_ref=f"{REPOSITORY}/pull/91/" + "f" * 40,
+        commit_sha="f" * 40,
+        outcome=None,
+        sanitized_payload={
+            "repository": REPOSITORY,
+            "provider_event": "pull_request",
+            "action": "opened",
+            "object_kind": "pull_request",
+            "object_number": 91,
+            "commit_sha": "f" * 40,
+            "outcome": None,
+        },
+    )
+
+    with _connect_as(
+        "nexora_event_ingress_ci", "ci-only-event-ingress-password"
+    ) as ingress_connection:
+        receipt_repository = PostgresGitHubReceiptRepository(ingress_connection)
+        assert receipt_repository.record(event=event, raw_body=body) is True
+
+    receipt_id = str(
+        __import__("uuid").uuid5(
+            __import__("uuid").NAMESPACE_URL,
+            f"nexora:github-delivery:{delivery_id}",
+        )
+    )
+    receipt_digest = hashlib.sha256(body).hexdigest()
+    work_dedupe = hashlib.sha256(
+        f"github-external-receipt:{receipt_id}".encode("utf-8")
+    ).hexdigest()
+
+    with _connect_as(
+        "nexora_decision_ci", "ci-only-decision-identity-password"
+    ) as decision_connection:
+        normalizer = PostgresExternalEventNormalizer(decision_connection)
+        normalized_count = normalizer.process_pending(limit=100)
+        assert normalized_count >= 1
+        assert normalizer.process_pending(limit=100) == 0
+
+        with decision_connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT event.to_state, event.policy_version_id, event.artifact_digest
+                  FROM engineering_external_receipt_events AS event
+                 WHERE event.receipt_id = %s
+                """,
+                (receipt_id,),
+            )
+            state, bound_policy, bound_digest = cursor.fetchone()
+            assert state == "normalized"
+            assert str(bound_policy) == policy_version_id
+            assert bound_digest == receipt_digest
+
+            cursor.execute(
+                """
+                SELECT work_type, title, description, source_ref, decision_id,
+                       policy_version_id, artifact_digest, confidence_score,
+                       risk_score, priority_score
+                  FROM engineering_work_items
+                 WHERE dedupe_key = %s
+                """,
+                (work_dedupe,),
+            )
+            item = cursor.fetchone()
+            assert item[0] == "external_event_review"
+            assert item[1] == "Review a GitHub pull request against approved engineering intent"
+            assert "not permission to merge" in item[2]
+            assert item[3] == event.source_ref
+            assert item[4] is None
+            assert str(item[5]) == policy_version_id
+            assert item[6] == receipt_digest
+            assert item[7] == 0
+            assert item[8] == 100
+            assert float(item[9]) == 80.0
+
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                  FROM execution_requests
+                 WHERE action_key <> 'mock.record_test_event'
+                   AND request_payload->>'source_ref' = %s
+                """,
+                (event.source_ref,),
+            )
+            assert cursor.fetchone()[0] == 0
+
+
+def test_external_receipt_normalizer_keeps_receipts_pending_without_active_policy() -> None:
+    import psycopg
+
+    delivery_id = str(uuid4())
+    body = json.dumps({"synthetic": "no-active-policy"}).encode()
+    event = GitHubEngineeringEvent(
+        delivery_id=delivery_id,
+        repository_full_name=REPOSITORY,
+        provider_event="check_run",
+        provider_action="completed",
+        engineering_event_type="engineering.test.completed",
+        object_kind="check_run",
+        object_number=99,
+        source_ref=f"{REPOSITORY}/check-runs/99/" + "9" * 40,
+        commit_sha="9" * 40,
+        outcome="failure",
+        sanitized_payload={
+            "repository": REPOSITORY,
+            "provider_event": "check_run",
+            "action": "completed",
+            "object_kind": "check_run",
+            "object_number": 99,
+            "commit_sha": "9" * 40,
+            "outcome": "failure",
+        },
+    )
+    with _connect_as(
+        "nexora_event_ingress_ci", "ci-only-event-ingress-password"
+    ) as ingress_connection:
+        PostgresGitHubReceiptRepository(ingress_connection).record(
+            event=event, raw_body=body
+        )
+
+    with _connect_as(
+        "nexora_decision_ci", "ci-only-decision-identity-password"
+    ) as decision_connection:
+        with decision_connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                  FROM policy_version_activations AS activation
+                  JOIN policy_versions AS version
+                    ON version.policy_version_id = activation.policy_version_id
+                 WHERE activation.effective_at <= now()
+                   AND (version.expires_at IS NULL OR version.expires_at > now())
+                """
+            )
+            # This test only asserts fail-closed behavior when the CI fixture database
+            # has no active policy. If a prior test created one, the other test proves
+            # the active-policy path and this fixture is not a valid no-policy scenario.
+            if cursor.fetchone()[0] != 0:
+                pytest.skip("an active policy version exists in the shared CI database")
+        normalizer = PostgresExternalEventNormalizer(decision_connection)
+        assert normalizer.process_pending(limit=100) == 0

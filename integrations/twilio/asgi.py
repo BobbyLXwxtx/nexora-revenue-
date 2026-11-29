@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, ContextManager
+from collections.abc import Awaitable, Callable
+from typing import ContextManager
 from urllib.parse import parse_qs
 
 from integrations.twilio.inbound import InboundCallController, InboundCallResult

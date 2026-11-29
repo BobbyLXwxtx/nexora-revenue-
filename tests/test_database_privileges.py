@@ -1,0 +1,163 @@
+"""Negative privilege checks for the committed PostgreSQL service roles."""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+DSN = os.environ.get("DATABASE_URL")
+pytestmark = pytest.mark.skipif(not DSN, reason="DATABASE_URL is required")
+
+
+def test_service_roles_are_non_login_and_non_admin() -> None:
+    import psycopg
+
+    expected = {
+        "nexora_twilio_intake",
+        "nexora_crm_api",
+        "nexora_email_draft_runtime",
+        "nexora_readonly_analyst",
+    }
+    with psycopg.connect(DSN) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole
+                  FROM pg_roles
+                 WHERE rolname = ANY(%s)
+                """,
+                (list(expected),),
+            )
+            rows = {row[0]: row[1:] for row in cursor.fetchall()}
+            assert set(rows) == expected
+            assert all(flags == (False, False, False, False) for flags in rows.values())
+
+
+def test_service_roles_have_only_their_documented_table_privileges() -> None:
+    import psycopg
+
+    checks = {
+        "nexora_twilio_intake": {
+            ("crm_leads", "INSERT"): True,
+            ("crm_leads", "SELECT"): False,
+            ("crm_leads", "UPDATE"): False,
+            ("crm_follow_up_tasks", "INSERT"): True,
+            ("crm_lead_events", "INSERT"): True,
+            ("audit_events", "INSERT"): True,
+            ("policy_versions", "SELECT"): False,
+            ("approval_decisions", "INSERT"): False,
+        },
+        "nexora_crm_api": {
+            ("crm_leads", "SELECT"): True,
+            ("crm_leads", "UPDATE"): True,
+            ("crm_leads", "INSERT"): False,
+            ("email_consent_records", "SELECT"): False,
+            ("email_consent_records", "INSERT"): False,
+            ("audit_events", "INSERT"): True,
+            ("policy_versions", "UPDATE"): False,
+        },
+        "nexora_email_draft_runtime": {
+            ("approved_email_templates", "SELECT"): True,
+            ("email_consent_records", "SELECT"): True,
+            ("email_draft_outbox", "SELECT"): True,
+            ("email_draft_outbox", "INSERT"): True,
+            ("email_draft_outbox", "UPDATE"): True,
+            ("email_draft_outbox", "DELETE"): False,
+            ("email_consent_records", "INSERT"): False,
+            ("email_suppression_records", "INSERT"): False,
+            ("crm_leads", "SELECT"): False,
+            ("audit_events", "INSERT"): True,
+        },
+        "nexora_readonly_analyst": {
+            ("crm_leads", "SELECT"): False,
+            ("crm_leads", "UPDATE"): False,
+            ("crm_follow_up_tasks", "SELECT"): True,
+            ("audit_events", "INSERT"): False,
+        },
+    }
+    with psycopg.connect(DSN) as connection:
+        with connection.cursor() as cursor:
+            for role, privileges in checks.items():
+                for (table, privilege), expected in privileges.items():
+                    cursor.execute(
+                        "SELECT has_table_privilege(%s, %s, %s)",
+                        (role, table, privilege),
+                    )
+                    assert cursor.fetchone()[0] is expected, (
+                        f"{role} unexpected {privilege} on {table}"
+                    )
+
+
+def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
+    import psycopg
+
+    with psycopg.connect(DSN) as connection:
+        with connection.cursor() as cursor:
+            forbidden = [
+                ("nexora_twilio_intake", "crm_leads", "caller_e164_ciphertext", "SELECT"),
+                ("nexora_twilio_intake", "crm_leads", "status", "UPDATE"),
+                ("nexora_crm_api", "crm_leads", "caller_e164_ciphertext", "UPDATE"),
+                ("nexora_crm_api", "crm_leads", "contact_permission_status", "UPDATE"),
+                ("nexora_email_draft_runtime", "email_draft_outbox", "idempotency_key", "UPDATE"),
+                ("nexora_email_draft_runtime", "email_draft_outbox", "recipient_email_ciphertext", "UPDATE"),
+            ]
+            for role, table, column, privilege in forbidden:
+                cursor.execute(
+                    "SELECT has_column_privilege(%s, %s, %s, %s)",
+                    (role, table, column, privilege),
+                )
+                assert cursor.fetchone()[0] is False, (
+                    f"{role} unexpectedly has {privilege} on {table}.{column}"
+                )
+
+            immutable = [
+                "policy_versions",
+                "approval_decisions",
+                "governance_authority_grants",
+                "governance_authority_revocations",
+                "workflow_definitions",
+                "workflow_transition_events",
+                "execution_results",
+                "audit_events",
+                "crm_lead_events",
+                "twilio_call_events",
+                "email_consent_records",
+                "email_consent_revocations",
+                "email_suppression_records",
+                "email_draft_events",
+            ]
+            roles = [
+                "nexora_twilio_intake",
+                "nexora_crm_api",
+                "nexora_email_draft_runtime",
+                "nexora_readonly_analyst",
+            ]
+            for role in roles:
+                for table in immutable:
+                    for privilege in ("UPDATE", "DELETE", "TRUNCATE"):
+                        cursor.execute(
+                            "SELECT has_table_privilege(%s, %s, %s)",
+                            (role, table, privilege),
+                        )
+                        assert cursor.fetchone()[0] is False, (
+                            f"{role} unexpectedly has {privilege} on {table}"
+                        )
+
+
+def test_service_roles_cannot_create_schema_objects() -> None:
+    import psycopg
+
+    with psycopg.connect(DSN) as connection:
+        with connection.cursor() as cursor:
+            for role in (
+                "nexora_twilio_intake",
+                "nexora_crm_api",
+                "nexora_email_draft_runtime",
+                "nexora_readonly_analyst",
+            ):
+                cursor.execute(
+                    "SELECT has_schema_privilege(%s, 'public', 'CREATE')",
+                    (role,),
+                )
+                assert cursor.fetchone()[0] is False

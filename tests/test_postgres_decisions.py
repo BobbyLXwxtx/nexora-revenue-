@@ -230,6 +230,47 @@ def test_work_items_are_idempotent_and_state_transitions_are_finite() -> None:
                 policy_version_id=POLICY,
                 artifact_digest=DIGEST,
             )
+        ledger.record_work_item_transition(
+            event_id=str(uuid4()),
+            work_item_id=work_id,
+            from_state="triaged",
+            to_state="in_progress",
+            actor_id="agent:backend:worker-02",
+            evidence_ref="engineering-cycle:implementation",
+            policy_version_id=POLICY,
+            artifact_digest=DIGEST,
+        )
+        ledger.record_work_item_transition(
+            event_id=str(uuid4()),
+            work_item_id=work_id,
+            from_state="in_progress",
+            to_state="validating",
+            actor_id="agent:qa:worker-01",
+            evidence_ref="engineering-cycle:validation",
+            policy_version_id=POLICY,
+            artifact_digest=DIGEST,
+        )
+        ledger.record_work_item_transition(
+            event_id=str(uuid4()),
+            work_item_id=work_id,
+            from_state="validating",
+            to_state="review",
+            actor_id="agent:qa:worker-01",
+            evidence_ref="engineering-cycle:review-ready",
+            policy_version_id=POLICY,
+            artifact_digest=DIGEST,
+        )
+        with pytest.raises(psycopg.errors.RaiseException, match="independent_approver"):
+            ledger.record_work_item_transition(
+                event_id=str(uuid4()),
+                work_item_id=work_id,
+                from_state="review",
+                to_state="completed",
+                actor_id="agent:qa:worker-01",
+                evidence_ref="agent-self-completion",
+                policy_version_id=POLICY,
+                artifact_digest=DIGEST,
+            )
 
 
 

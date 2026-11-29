@@ -8,13 +8,12 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
-from uuid import UUID
-
 import httpx
 
 from integrations.crm.service import CRMActor
 from integrations.microsoft365.graph_mail import (
     GraphDraft,
+    GraphMailError,
     GraphMailHTTPError,
     MicrosoftGraphDraftClient,
 )
@@ -52,7 +51,7 @@ class ApprovedEmailTemplate:
         placeholders = set(
             re.findall(r"\{\{([a-z][a-z0-9_]*)\}\}", self.subject_template + self.body_template)
         )
-        if not placeholders or not placeholders.issubset(self.allowed_variables):
+        if not placeholders.issubset(self.allowed_variables):
             raise ValueError("email_template_variables_not_approved")
         if set(variables) != placeholders:
             raise ValueError("email_template_variable_set_mismatch")
@@ -181,7 +180,7 @@ class OutlookDraftService:
             template_key=template_key, version=template_version
         )
         subject, body = template.render(variables)
-        if self._consent.is_suppressed(recipient=normalized_recipient):
+        if template.template_key != template_key or template.version != template_version:\n            raise ValueError("approved_email_template_identity_mismatch")\n        if self._consent.is_suppressed(recipient=normalized_recipient):
             raise EmailDraftError("recipient_suppressed")
         consent_id = self._consent.require_current_consent(
             recipient=normalized_recipient, purpose=purpose
@@ -236,7 +235,7 @@ class OutlookDraftService:
                 idempotency_key=idempotency_key, reason="graph_rejected_draft_request"
             )
             raise EmailDraftError("email_draft_graph_request_rejected") from exc
-        except (httpx.TimeoutException, httpx.TransportError, Exception) as exc:
+        except (httpx.TransportError, GraphMailError) as exc:
             self._outbox.mark_reconciliation_required(
                 idempotency_key=idempotency_key, reason="graph_transport_outcome_uncertain"
             )

@@ -1,7 +1,7 @@
 """Role-gated CRM application service.
 
 Only call this service with a principal created by a trusted authentication middleware after
-signature, issuer, audience, tenant, expiry, and nonce validation. Never build CRMActor from
+signature, issuer, audience, tenant, expiry, and role-claim validation. Never build CRMActor from
 request JSON or an unverified token payload.
 """
 

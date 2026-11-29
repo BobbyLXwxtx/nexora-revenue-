@@ -107,6 +107,9 @@ GRANT SELECT, INSERT ON decision_evaluations, assumption_records,
     autonomous_cycle_runs, engineering_work_items, engineering_work_item_events,
     engineering_observations, engineering_observation_events
     TO nexora_decision_runtime;
+GRANT SELECT ON engineering_external_event_receipts TO nexora_decision_runtime;
+GRANT SELECT, INSERT ON engineering_external_receipt_events
+    TO nexora_decision_runtime;
 GRANT SELECT, INSERT ON audit_events TO nexora_decision_runtime;
 GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq
     TO nexora_decision_runtime;
@@ -127,4 +130,5 @@ REVOKE ALL ON policy_artifacts, policy_versions, approval_decisions,
 -- Service roles are not owners and cannot create schema objects or administer roles.
 REVOKE CREATE ON SCHEMA public FROM
     nexora_twilio_intake, nexora_crm_api,
-    nexora_email_draft_runtime, nexora_readonly_analyst, nexora_decision_runtime;
+    nexora_email_draft_runtime, nexora_readonly_analyst, nexora_decision_runtime,
+    nexora_event_ingress;

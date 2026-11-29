@@ -17,8 +17,13 @@ from control_plane.postgres_observations import PostgresEngineeringObservationSo
 
 
 def main() -> int:
-    dsn = os.environ.get("NEXORA_DECISION_DATABASE_URL", "").strip()
-    if not dsn:
+    auth_mode = os.environ.get("NEXORA_DECISION_AUTH_MODE", "").strip().lower()
+    if auth_mode not in {"entra", "password"}:
+        print('{"status":"blocked","reason":"decision_database_auth_mode_not_configured"}')
+        return 2
+    if auth_mode == "password" and not os.environ.get(
+        "NEXORA_DECISION_DATABASE_URL", ""
+    ).strip():
         print('{"status":"blocked","reason":"decision_database_not_configured"}')
         return 2
 
@@ -33,9 +38,10 @@ def main() -> int:
 
     trigger = os.environ.get("NEXORA_CYCLE_TRIGGER_SOURCE", "interval")
     try:
-        import psycopg
+        from integrations.shared.postgres_connection import connect_decision_database
 
-        with psycopg.connect(dsn) as connection:
+        connection = connect_decision_database()
+        with connection:
             source = PostgresEngineeringObservationSource(connection)
             ledger = PostgresDecisionLedger(connection)
             result = ContinuousCycleRunner(

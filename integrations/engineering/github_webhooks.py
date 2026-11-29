@@ -255,7 +255,7 @@ class PostgresGitHubReceiptRepository:
                          object_kind, object_number, source_ref, commit_sha, outcome,
                          payload_sha256, sanitized_payload)
                     VALUES (%s, %s, 'github', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (delivery_id) DO NOTHING
+                    ON CONFLICT DO NOTHING
                     RETURNING receipt_id
                     """,
                     (

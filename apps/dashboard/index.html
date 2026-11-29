@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>NEXORA COMMAND — Internal Operations</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#e8edf5;background:#0b1020;font-synthesis:none;text-rendering:optimizeLegibility}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% -10%,#1b3152 0,transparent 38%),#0b1020}
+    a{color:#9cc5ff;text-decoration:none}a:hover{text-decoration:underline}
+    .shell{max-width:1440px;margin:auto;padding:28px clamp(16px,3vw,44px) 56px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:30px}
+    .brand{display:flex;align-items:center;gap:13px}.mark{width:42px;height:42px;border:1px solid #45658f;border-radius:13px;display:grid;place-items:center;color:#a9ccff;font-weight:800;letter-spacing:-2px;background:#14243b}
+    .eyebrow{font-size:11px;letter-spacing:.17em;text-transform:uppercase;color:#8ea4c3;font-weight:700}
+    h1{font-size:22px;letter-spacing:-.04em;margin:2px 0 0}.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .pill{border:1px solid #34445f;border-radius:999px;padding:7px 11px;font-size:11px;color:#bdcbe0;background:#121b2d}
+    .pill.warn{border-color:#765d30;color:#f1cf87;background:#2b2418}.pill.good{border-color:#285b4b;color:#8be0bd;background:#14291f}
+    .intro{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:20px}.intro h2{font-size:clamp(25px,3vw,36px);letter-spacing:-.05em;margin:6px 0}.intro p{color:#9babc2;margin:0;max-width:700px;line-height:1.55;font-size:14px}
+    .updated{font-size:12px;color:#8394ad;text-align:right;white-space:nowrap}
+    .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}.card{background:linear-gradient(145deg,#151f32,#111827);border:1px solid #27354b;border-radius:16px;padding:19px;min-width:0}
+    .metric{grid-column:span 3;min-height:120px}.metric .label{color:#93a5bf;font-size:12px}.metric .value{font-size:27px;letter-spacing:-.04em;font-weight:750;margin:12px 0 4px}.metric .note{font-size:11px;color:#8596ae}
+    .section{grid-column:span 8}.side{grid-column:span 4}.wide{grid-column:span 12}
+    h3{font-size:14px;margin:0 0 15px;letter-spacing:-.01em}.sub{font-size:12px;color:#8fa0b8;font-weight:400}
+    .service{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:13px 0;border-top:1px solid #263247}.service:first-of-type{border-top:0;padding-top:0}.service strong{display:block;font-size:13px;font-weight:650}.service small{display:block;color:#8c9db5;font-size:11px;margin-top:4px;line-height:1.45}
+    .state{font-size:10px;font-weight:700;letter-spacing:.04em;padding:6px 9px;border-radius:999px;white-space:nowrap;border:1px solid #3a4a61;color:#bdc9da;background:#1b2739}.state.ready{border-color:#285b4b;color:#8be0bd;background:#14291f}.state.pending{border-color:#765d30;color:#f1cf87;background:#2b2418}
+    .gate{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #263247;font-size:12px;color:#c4cede}.gate:first-of-type{border-top:0;padding-top:0}.dot{width:7px;height:7px;border-radius:50%;background:#d3a34e;margin-top:4px;flex:none}.dot.green{background:#55c59b}
+    .activity{display:grid;grid-template-columns:150px 1fr auto;gap:16px;align-items:center;padding:13px 0;border-top:1px solid #263247;font-size:12px}.activity:first-of-type{border-top:0;padding-top:0}.activity time{color:#91a3bd}.activity strong{font-size:12px}.activity span{color:#8e9fb7}
+    .notice{border:1px solid #6c5731;background:#292317;color:#f0d7a1;border-radius:13px;padding:14px 16px;font-size:12px;line-height:1.55;margin-top:15px}
+    footer{display:flex;justify-content:space-between;gap:20px;color:#72839d;font-size:11px;margin-top:22px;flex-wrap:wrap}
+    @media(max-width:850px){.metric{grid-column:span 6}.section,.side{grid-column:span 12}.intro{align-items:start;flex-direction:column}.updated{text-align:left}}
+    @media(max-width:520px){.metric{grid-column:span 12}.activity{grid-template-columns:1fr auto;gap:6px}.activity time{grid-column:1/-1}.header-right{justify-content:flex-end}}
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand"><div class="mark">NX</div><div><div class="eyebrow">NEXORA AI</div><h1>COMMAND</h1></div></div>
+    <div class="header-right"><span class="pill good">DEVELOPMENT</span><span class="pill warn">LIVE SYSTEMS DISABLED</span></div>
+  </header>
+  <section class="intro">
+    <div><div class="eyebrow">Internal revenue operations</div><h2>Executive control dashboard</h2><p>Governed operating view of the NEXORA internal revenue platform. This build dashboard reports verified repository and CI state; operational CRM metrics remain unavailable until a secured database and identity environment are connected.</p></div>
+    <div class="updated">Baseline: 29 Nov 2026<br>Environment: Repository / CI only</div>
+  </section>
+  <main class="grid">
+    <article class="card metric"><div class="label">Latest CI verification</div><div class="value">PASS</div><div class="note">Run #46259180590 · GitHub Actions</div></article>
+    <article class="card metric"><div class="label">PostgreSQL migrations</div><div class="value">15</div><div class="note">Applied and replay-tested in CI</div></article>
+    <article class="card metric"><div class="label">Service security roles</div><div class="value">4</div><div class="note">Least-privilege ACL checks passed in CI</div></article>
+    <article class="card metric"><div class="label">Production resources</div><div class="value">0</div><div class="note">No Azure resources provisioned</div></article>
+
+    <section class="card section">
+      <h3>Platform services <span class="sub">· implementation and activation state</span></h3>
+      <div class="service"><div><strong>Internal CRM</strong><small>Encrypted inbound lead intake, staff-review tasks, role-gated API</small></div><span class="state ready">CODED · NOT LIVE</span></div>
+      <div class="service"><div><strong>Twilio inbound voice</strong><small>Signed webhooks, AI disclosure, inbound-only; no recording or outbound calls</small></div><span class="state pending">DISABLED</span></div>
+      <div class="service"><div><strong>Microsoft 365 / Outlook</strong><small>Governed email drafts; no sending route implemented</small></div><span class="state pending">NOT CONNECTED</span></div>
+      <div class="service"><div><strong>Identity / Entra ID</strong><small>JWT validation integration prepared; tenant and app identities pending</small></div><span class="state pending">NOT CONFIGURED</span></div>
+      <div class="service"><div><strong>Azure hosting</strong><small>Deployment-disabled infrastructure baseline; no cloud resources</small></div><span class="state pending">NOT PROVISIONED</span></div>
+      <div class="service"><div><strong>Payments</strong><small>Explicitly excluded from the product and repository scope</small></div><span class="state">EXCLUDED</span></div>
+    </section>
+
+    <aside class="card side">
+      <h3>Executive release gates</h3>
+      <div class="gate"><span class="dot green"></span><span>Repository foundation and CI verification</span></div>
+      <div class="gate"><span class="dot green"></span><span>Governance and append-only control plane</span></div>
+      <div class="gate"><span class="dot green"></span><span>CRM / Twilio / Outlook integration code paths</span></div>
+      <div class="gate"><span class="dot green"></span><span>Service-role bootstrap and negative ACL tests</span></div>
+      <div class="gate"><span class="dot"></span><span>Live database and distinct service login principals</span></div>
+      <div class="gate"><span class="dot"></span><span>Entra tenant, identity assignments, and secret manager</span></div>
+      <div class="gate"><span class="dot"></span><span>Alberta privacy / telecom review and activation approvals</span></div>
+      <div class="gate"><span class="dot"></span><span>Authorized sandbox and operational readiness</span></div>
+    </aside>
+
+    <section class="card wide">
+      <h3>Engineering activity <span class="sub">· latest verified work</span></h3>
+      <div class="activity"><time>29 Nov 2026</time><strong>Service role isolation implemented</strong><span class="state ready">CI PASS</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>PostgreSQL privilege regression tests added</strong><span class="state ready">CI PASS</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Email draft pending-state default enforced</strong><span class="state ready">CI PASS</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Twilio inbound ASGI integration verified</strong><span class="state ready">CI PASS</span></div>
+      <div class="activity"><time>Next</time><strong>Authenticated service-principal onboarding and runtime identity verification</strong><span class="state pending">IN PROGRESS</span></div>
+    </section>
+  </main>
+  <div class="notice"><strong>Governance notice:</strong> This is a development dashboard, not a live operational console. It contains no customer records, live sales totals, call volumes, or email activity. All external integrations remain disabled or unconnected. No spending, outreach, production deployment, or payments are authorized.</div>
+  <footer><span>NEXORA COMMAND · Internal only · Zero-drift governance</span><span><a href="https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46259180590">Latest CI verification</a> · <a href="https://github.com/BobbyLXwxtx/nexora-revenue-">Source repository</a></span></footer>
+</div>
+</body>
+</html>

@@ -103,8 +103,8 @@ def test_confidence_penalties_are_deterministic_and_additive() -> None:
             failed_validation=True,
         )
     )
-    # All five independent reviewers approve; six configured penalties total 75.
-    assert result.confidence_score == 25
+    # All five independent reviewers approve; configured deductions total 85.
+    assert result.confidence_score == 15
     assert result.recommendation is Recommendation.HUMAN_APPROVAL_REQUIRED
 
 
@@ -302,6 +302,71 @@ def test_vote_artifact_or_policy_drift_invalidates_consensus() -> None:
     )
     assert result.consensus_reviewers == 4
     assert result.execute_allowed is False
+
+
+def test_code_merge_requires_high_score_protected_branch_and_four_reviewers() -> None:
+    required = (
+        "policy", "architecture", "security", "compliance", "budget", "data",
+        "tests", "code_review", "dependency_scan", "branch_protection",
+    )
+    approved = DecisionEngine().evaluate(
+        request(
+            action=ActionType.CODE_MERGE,
+            gate_evidence=gates(*required),
+            approvals=4,
+        )
+    )
+    assert approved.confidence_score == 98
+    assert approved.recommendation is Recommendation.EXECUTE_WITH_MONITORING
+    assert approved.execute_allowed is True
+    assert approved.validation_required is False
+
+    three_votes = DecisionEngine().evaluate(
+        request(
+            action=ActionType.CODE_MERGE,
+            gate_evidence=gates(*required),
+            approvals=3,
+        )
+    )
+    assert three_votes.recommendation is Recommendation.CONSENSUS_REVIEW
+    assert three_votes.execute_allowed is False
+
+
+def test_code_generation_migration_and_internal_report_keep_their_own_thresholds() -> None:
+    moderate = ConfidenceEvidence(85, 85, 85, 85)
+    assert DecisionEngine().evaluate(
+        request(action=ActionType.CODE_GENERATION, confidence=moderate, approvals=5)
+    ).execute_allowed is False
+    migration_gates = gates(
+        "policy", "architecture", "security", "compliance", "budget", "data", "rollback"
+    )
+    assert DecisionEngine().evaluate(
+        request(
+            action=ActionType.DATABASE_MIGRATION,
+            confidence=moderate,
+            gate_evidence=migration_gates,
+            approvals=5,
+        )
+    ).execute_allowed is False
+    assert DecisionEngine().evaluate(
+        request(action=ActionType.INTERNAL_REPORT, confidence=moderate, approvals=5)
+    ).execute_allowed is False
+
+
+def test_internal_reporting_requires_98_confidence_and_risk_10_or_lower() -> None:
+    result = DecisionEngine().evaluate(request(action=ActionType.INTERNAL_REPORT))
+    assert result.confidence_score == 100
+    assert result.risk_score == 0
+    assert result.execute_allowed is True
+    assert result.validation_required is True
+    higher_risk = DecisionEngine().evaluate(
+        request(
+            action=ActionType.INTERNAL_REPORT,
+            risk=RiskEvidence(0, 0, 55, 0, 0, 0),
+        )
+    )
+    assert higher_risk.risk_score == 11
+    assert higher_risk.execute_allowed is False
 
 
 def test_out_of_range_scores_and_gate_version_drift_are_rejected() -> None:

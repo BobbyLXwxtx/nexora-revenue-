@@ -232,6 +232,52 @@ def test_work_items_are_idempotent_and_state_transitions_are_finite() -> None:
             )
 
 
+
+def test_backlog_is_prioritized_and_agent_claims_only_triage_state() -> None:
+    request = _request()
+    result = DecisionEngine().evaluate(request)
+    work_id = str(uuid4())
+    with _decision_connection() as connection:
+        ledger = PostgresDecisionLedger(connection)
+        ledger.record_decision(request=request, result=result)
+        ledger.create_work_item(
+            work_item_id=work_id,
+            dedupe_key=f"source:{request.decision_id}:queued-work",
+            work_type="validation",
+            title="Run regression validation",
+            description="Execute the approved regression test suite and attach results.",
+            source_ref="decision:" + request.decision_id,
+            decision_id=request.decision_id,
+            policy_version_id=POLICY,
+            artifact_digest=DIGEST,
+            priority_score=68.5,
+            confidence_score=100,
+            risk_score=0,
+        )
+        queued = ledger.list_work_items(states=("queued",))
+        assert len(queued) == 1
+        assert queued[0].work_item_id == work_id
+        assert queued[0].current_state == "queued"
+        claimed = ledger.claim_next_work_item(
+            worker_id="agent:qa:worker-01",
+            evidence_ref="engineering-cycle:cycle-test",
+        )
+        assert claimed is not None
+        assert claimed.work_item_id == work_id
+        assert claimed.current_state == "triaged"
+        assert claimed.last_actor_id == "agent:qa:worker-01"
+        assert ledger.claim_next_work_item(
+            worker_id="agent:qa:worker-02",
+            evidence_ref="engineering-cycle:cycle-test-2",
+        ) is None
+        assert ledger.list_work_items(states=("queued",)) == ()
+        triaged = ledger.list_work_items(states=("triaged",))
+        assert len(triaged) == 1
+        assert triaged[0].last_actor_id == "agent:qa:worker-01"
+        assert ledger._audit.verify() is True
+
+
+
 def test_cycle_run_is_persisted_as_an_immutable_record() -> None:
     started = datetime.now(UTC) - timedelta(minutes=1)
     completed = datetime.now(UTC)

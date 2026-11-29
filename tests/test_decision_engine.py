@@ -15,8 +15,8 @@ from control_plane.decision_engine import (
     GateStatus,
     Recommendation,
     ReviewerVote,
-    RiskExposure,
     RiskEvidence,
+    RiskExposure,
     TargetEnvironment,
 )
 
@@ -211,7 +211,9 @@ def test_database_migration_requires_97_confidence_15_risk_and_rollback() -> Non
     migration = request(
         action=ActionType.DATABASE_MIGRATION,
         confidence=ConfidenceEvidence(100, 100, 100, 100),
-        gate_evidence=gates("policy", "architecture", "security", "compliance", "budget", "data", "rollback"),
+        gate_evidence=gates(
+            "policy", "architecture", "security", "compliance", "budget", "data", "rollback"
+        ),
     )
     result = DecisionEngine().evaluate(migration)
     assert result.confidence_score == 100

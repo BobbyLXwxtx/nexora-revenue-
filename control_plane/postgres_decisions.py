@@ -155,7 +155,10 @@ class PostgresDecisionLedger:
         if completed_at < started_at:
             raise ValueError("cycle_completion_precedes_start")
         counts = (observations_reviewed, decisions_recorded, work_items_created)
-        if any(isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in counts):
+        if any(
+            isinstance(value, bool) or not isinstance(value, int) or value < 0
+            for value in counts
+        ):
             raise ValueError("cycle_counts_must_be_nonnegative_integers")
         if trigger_source not in {"interval", "event", "manual_replay"}:
             raise ValueError("cycle_trigger_source_invalid")

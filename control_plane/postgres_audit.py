@@ -6,7 +6,6 @@ import json
 from typing import Any
 from uuid import UUID
 
-
 GENESIS_HASH = "0" * 64
 _AUDIT_LOCK_KEY = (1313165394, 1)
 
@@ -25,8 +24,13 @@ class PostgresAuditSink:
     deployment prerequisites; this sink is not a defense against privileged DB owners.
     """
 
-    def __init__(self, connection: Any, *, source_system: str = "nexora-control-plane",
-                 schema_version: str = "1.0") -> None:
+    def __init__(
+        self,
+        connection: Any,
+        *,
+        source_system: str = "nexora-control-plane",
+        schema_version: str = "1.0",
+    ) -> None:
         if not source_system or not schema_version:
             raise ValueError("audit_source_and_schema_required")
         self._connection = connection
@@ -34,7 +38,11 @@ class PostgresAuditSink:
         self._schema_version = schema_version
 
     def append(
-        self, *, event_id: str, event_type: str, actor_id: str,
+        self,
+        *,
+        event_id: str,
+        event_type: str,
+        actor_id: str,
         payload: dict[str, Any],
     ) -> str:
         if not all((event_id, event_type, actor_id)):
@@ -44,7 +52,9 @@ class PostgresAuditSink:
 
         with self._connection.transaction():
             with self._connection.cursor() as cursor:
-                cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", _AUDIT_LOCK_KEY)
+                cursor.execute(
+                    "SELECT pg_advisory_xact_lock(%s, %s)", _AUDIT_LOCK_KEY
+                )
                 cursor.execute(
                     "SELECT event_hash FROM audit_events "
                     "ORDER BY chain_position DESC LIMIT 1"
@@ -69,8 +79,14 @@ class PostgresAuditSink:
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
-                        event_uuid, event_type, actor_id, self._source_system,
-                        self._schema_version, Jsonb(payload), previous_hash, event_hash,
+                        event_uuid,
+                        event_type,
+                        actor_id,
+                        self._source_system,
+                        self._schema_version,
+                        Jsonb(payload),
+                        previous_hash,
+                        event_hash,
                     ),
                 )
         return event_hash
@@ -87,7 +103,16 @@ class PostgresAuditSink:
                 """
             )
             for row in cursor.fetchall():
-                event_id, event_type, actor_id, source, schema, payload, stored_previous, stored_hash = row
+                (
+                    event_id,
+                    event_type,
+                    actor_id,
+                    source,
+                    schema,
+                    payload,
+                    stored_previous,
+                    stored_hash,
+                ) = row
                 body = {
                     "event_id": str(event_id),
                     "event_type": event_type,

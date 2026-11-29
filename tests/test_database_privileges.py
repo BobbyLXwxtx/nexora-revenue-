@@ -50,7 +50,7 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
         },
         "nexora_crm_api": {
             ("crm_leads", "SELECT"): True,
-            ("crm_leads", "UPDATE"): True,
+            ("crm_leads", "UPDATE"): False,
             ("crm_leads", "INSERT"): False,
             ("email_consent_records", "SELECT"): False,
             ("email_consent_records", "INSERT"): False,
@@ -62,7 +62,7 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
             ("email_consent_records", "SELECT"): True,
             ("email_draft_outbox", "SELECT"): True,
             ("email_draft_outbox", "INSERT"): True,
-            ("email_draft_outbox", "UPDATE"): True,
+            ("email_draft_outbox", "UPDATE"): False,
             ("email_draft_outbox", "DELETE"): False,
             ("email_consent_records", "INSERT"): False,
             ("email_suppression_records", "INSERT"): False,
@@ -94,6 +94,25 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
 
     with psycopg.connect(DSN) as connection:
         with connection.cursor() as cursor:
+            allowed_columns = [
+                ("nexora_crm_api", "crm_leads", "status", "UPDATE"),
+                ("nexora_crm_api", "crm_leads", "owner_id", "UPDATE"),
+                ("nexora_crm_api", "crm_leads", "version", "UPDATE"),
+                ("nexora_email_draft_runtime", "email_draft_outbox", "status", "UPDATE"),
+                ("nexora_email_draft_runtime", "email_draft_outbox", "graph_message_id", "UPDATE"),
+                ("nexora_email_draft_runtime", "email_draft_outbox", "updated_at", "UPDATE"),
+                ("nexora_email_draft_runtime", "crm_leads", "lead_id", "SELECT"),
+                ("nexora_email_draft_runtime", "crm_leads", "owner_id", "SELECT"),
+            ]
+            for role, table, column, privilege in allowed_columns:
+                cursor.execute(
+                    "SELECT has_column_privilege(%s, %s, %s, %s)",
+                    (role, table, column, privilege),
+                )
+                assert cursor.fetchone()[0] is True, (
+                    f"{role} is missing {privilege} on {table}.{column}"
+                )
+
             forbidden = [
                 ("nexora_twilio_intake", "crm_leads", "caller_e164_ciphertext", "SELECT"),
                 ("nexora_twilio_intake", "crm_leads", "status", "UPDATE"),

@@ -528,7 +528,7 @@ def test_crm_pipeline_metrics_are_aggregated_without_decrypting_personal_data() 
                      caller_e164_ciphertext, dialed_number_ciphertext,
                      enquiry_text_ciphertext, request_fingerprint,
                      classification, provenance)
-                VALUES (%s, 'integration-test', %s, 'inbound_voice',
+                VALUES (%s, 'twilio', %s, 'inbound_voice',
                         %s, %s, %s, %s, 'personal', %s)
                 """,
                 (

@@ -183,6 +183,25 @@ def test_expired_and_revoked_authority_grants_cannot_approve() -> None:
                 """,
                 (revoked_grant, revoked_approver),
             )
+            prior_approval_id = uuid4()
+            prior_subject_id = str(uuid4())
+            prior_requester = f"requester-{uuid4()}"
+            cursor.execute(
+                """
+                INSERT INTO approval_decisions
+                    (approval_id, subject_type, subject_id, requested_by, decided_by,
+                     decision, rationale, authority_grant_id)
+                VALUES (%s, 'governance_change', %s, %s, %s,
+                        'approved', 'approved before revocation', %s)
+                """,
+                (
+                    prior_approval_id,
+                    prior_subject_id,
+                    prior_requester,
+                    revoked_approver,
+                    revoked_grant,
+                ),
+            )
             cursor.execute(
                 """
                 INSERT INTO governance_authority_revocations
@@ -191,6 +210,11 @@ def test_expired_and_revoked_authority_grants_cannot_approve() -> None:
                 """,
                 (uuid4(), revoked_grant),
             )
+            cursor.execute(
+                "SELECT decision FROM approval_decisions WHERE approval_id = %s",
+                (prior_approval_id,),
+            )
+            assert cursor.fetchone() == ("approved",)
             with pytest.raises(RaiseException, match="authority_revoked_at_decision_time"):
                 with connection.transaction():
                     cursor.execute(

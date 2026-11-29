@@ -190,7 +190,14 @@ END
 $decision_role$;
 
 ALTER ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
-GRANT CONNECT ON DATABASE CURRENT_DATABASE TO nexora_decision_runtime;
+DO $decision_connect$
+BEGIN
+    EXECUTE format(
+        'GRANT CONNECT ON DATABASE %I TO nexora_decision_runtime',
+        current_database()
+    );
+END
+$decision_connect$;
 GRANT USAGE ON SCHEMA public TO nexora_decision_runtime;
 GRANT SELECT, INSERT ON decision_evaluations, assumption_records,
     autonomous_cycle_runs, engineering_work_items, engineering_work_item_events

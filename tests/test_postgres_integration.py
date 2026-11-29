@@ -512,3 +512,49 @@ def test_persistent_execution_requires_approved_policy_and_is_idempotent() -> No
                 (request_id,),
             )
             assert cursor.fetchone()[0] == 1
+
+
+
+def test_crm_pipeline_metrics_are_aggregated_without_decrypting_personal_data() -> None:
+    import psycopg
+
+    lead_id = uuid4()
+    with psycopg.connect(DSN) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO crm_leads
+                    (lead_id, source_system, source_event_id, source_channel,
+                     caller_e164_ciphertext, dialed_number_ciphertext,
+                     enquiry_text_ciphertext, request_fingerprint,
+                     classification, provenance)
+                VALUES (%s, 'integration-test', %s, 'inbound_voice',
+                        %s, %s, %s, %s, 'personal', %s)
+                """,
+                (
+                    lead_id,
+                    f"metrics-{lead_id}",
+                    b"synthetic-caller-ciphertext",
+                    b"synthetic-dialed-ciphertext",
+                    b"synthetic-enquiry-ciphertext",
+                    "f" * 64,
+                    '{"source":"integration-test"}',
+                ),
+            )
+        from integrations.crm.postgres import PostgresCrmLeadIntake
+
+        repository = PostgresCrmLeadIntake(
+            connection,
+            protector=None,
+            fingerprinter=None,
+        )
+        metrics = repository.metrics()
+        assert metrics["total"] >= 1
+        assert metrics["needs_review"] >= 1
+        assert metrics["total"] == (
+            metrics["needs_review"]
+            + metrics["in_progress"]
+            + metrics["qualified"]
+            + metrics["closed"]
+        )
+        assert metrics["unassigned"] >= 1

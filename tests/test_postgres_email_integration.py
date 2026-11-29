@@ -60,6 +60,23 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
     )
 
     with psycopg.connect(DSN) as connection:
+        from integrations.crm.postgres import PostgresCrmLeadIntake
+
+        crm = PostgresCrmLeadIntake(
+            connection, protector=protector, fingerprinter=fingerprinter
+        )
+        lead_id = crm.capture_inbound_enquiry(
+            provider_event_id=f"CA{uuid4().hex}",
+            caller_e164="+14035550120",
+            dialed_number="+14035550220",
+            enquiry_text="Synthetic service follow-up lead",
+        )
+        crm.update_lead(
+            lead_id=lead_id,
+            actor_id="test:crm-manager",
+            expected_version=1,
+            owner_id="sales-rep-1",
+        )
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -191,16 +208,17 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
             cursor.execute(
                 """
                 INSERT INTO email_consent_records
-                    (consent_id, recipient_email_ciphertext, recipient_email_hmac,
+                    (consent_id, lead_id, recipient_email_ciphertext, recipient_email_hmac,
                      purpose, consent_basis, consent_source, evidence_reference,
                      granted_at, expires_at, captured_by)
-                VALUES (%s, %s, %s, 'requested_service_follow_up', 'express',
+                VALUES (%s, %s, %s, %s, 'requested_service_follow_up', 'express',
                         'customer_web_form', 'synthetic-evidence-001',
                         now() - interval '1 minute', now() + interval '30 days',
                         'compliance-admin')
                 """,
                 (
                     consent_id,
+                    lead_id,
                     protector.protect(field_name="recipient_email", plaintext=recipient),
                     recipient_hash,
                 ),
@@ -212,7 +230,11 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
         loaded = repository.get_approved_template(template_key=template_key, version="1.0.0")
         assert loaded.checksum_sha256 == template.checksum_sha256
         assert repository.require_current_consent(
-            recipient=recipient, purpose="requested_service_follow_up"
+            recipient=recipient,
+            purpose="requested_service_follow_up",
+            lead_id=lead_id,
+            actor_id="sales-rep-1",
+            manager_scope=False,
         ) == str(consent_id)
         assert not repository.is_suppressed(recipient=recipient)
 
@@ -224,6 +246,8 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
             recipient=recipient,
             consent_id=str(consent_id),
             purpose="requested_service_follow_up",
+            lead_id=lead_id,
+            manager_scope=False,
             requested_by="sales-rep-1",
         )
         assert first.status == "reserved"
@@ -234,6 +258,8 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
             recipient=recipient,
             consent_id=str(consent_id),
             purpose="requested_service_follow_up",
+            lead_id=lead_id,
+            manager_scope=False,
             requested_by="sales-rep-1",
         )
         assert replay.status == "pending"
@@ -244,6 +270,9 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
                 template=loaded,
                 recipient=recipient,
                 consent_id=str(consent_id),
+                purpose="requested_service_follow_up",
+                lead_id=lead_id,
+                manager_scope=False,
                 requested_by="sales-rep-1",
             )
         repository.mark_reconciliation_required(
@@ -259,6 +288,8 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
             recipient=recipient,
             consent_id=str(consent_id),
             purpose="requested_service_follow_up",
+            lead_id=lead_id,
+            manager_scope=False,
             requested_by="sales-rep-1",
         )
         assert completed.status == "created"
@@ -276,7 +307,11 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
         assert repository.is_suppressed(recipient=recipient)
         with pytest.raises(PermissionError, match="consent_evidence_missing"):
             repository.require_current_consent(
-                recipient="nobody@example.test", purpose="requested_service_follow_up"
+                recipient="nobody@example.test",
+                purpose="requested_service_follow_up",
+                lead_id=lead_id,
+                actor_id="sales-rep-1",
+                manager_scope=False,
             )
         with pytest.raises(RaiseException, match="append-only"):
             with connection.transaction():

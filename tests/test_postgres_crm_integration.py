@@ -115,3 +115,82 @@ def uuid5_for_call(call_sid: str):
         NAMESPACE_URL,
         f"nexora:twilio-call:{call_sid}:inbound_call.received:accepted",
     )
+
+
+def test_crm_lead_read_update_and_database_guards() -> None:
+    import psycopg
+    from psycopg.errors import RaiseException
+
+    from control_plane.postgres_audit import PostgresAuditSink
+    from integrations.crm.postgres import (
+        AesGcmFieldProtector,
+        CRMLeadVersionConflict,
+        HmacRequestFingerprinter,
+        PostgresCrmLeadIntake,
+    )
+
+    call_sid = f"CA{uuid4().hex}"
+    with psycopg.connect(DSN) as connection:
+        crm = PostgresCrmLeadIntake(
+            connection,
+            protector=AesGcmFieldProtector(b"g" * 32),
+            fingerprinter=HmacRequestFingerprinter(b"h" * 32),
+        )
+        lead_id = crm.capture_inbound_enquiry(
+            provider_event_id=call_sid,
+            caller_e164="+14035550101",
+            dialed_number="+14035550201",
+            enquiry_text="Synthetic plumbing enquiry",
+        )
+        detail = crm.get_lead(lead_id=lead_id)
+        assert detail is not None
+        assert detail.caller_e164 == "+14035550101"
+        assert detail.enquiry_text == "Synthetic plumbing enquiry"
+        assert detail.summary.version == 1
+
+        queue = crm.list_leads(status="needs_review", limit=10)
+        assert any(item.lead_id == lead_id for item in queue)
+        updated = crm.update_lead(
+            lead_id=lead_id,
+            actor_id="test:authenticated-sales-user",
+            expected_version=1,
+            status="in_progress",
+            owner_id="sales-representative-1",
+        )
+        assert updated.status == "in_progress"
+        assert updated.owner_id == "sales-representative-1"
+        assert updated.version == 2
+
+        with pytest.raises(CRMLeadVersionConflict):
+            crm.update_lead(
+                lead_id=lead_id,
+                actor_id="test:authenticated-sales-user",
+                expected_version=1,
+                status="closed",
+            )
+        with pytest.raises(ValueError, match="status_transition_invalid"):
+            crm.update_lead(
+                lead_id=lead_id,
+                actor_id="test:authenticated-sales-user",
+                expected_version=2,
+                status="needs_review",
+            )
+
+        with pytest.raises(RaiseException, match="consent_evidence_workflow"):
+            with connection.transaction():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "UPDATE crm_leads SET contact_permission_status = 'permitted' "
+                        "WHERE lead_id = %s",
+                        (lead_id,),
+                    )
+        with pytest.raises(RaiseException, match="crm_leads_delete_forbidden"):
+            with connection.transaction():
+                with connection.cursor() as cursor:
+                    cursor.execute("DELETE FROM crm_leads WHERE lead_id = %s", (lead_id,))
+        with pytest.raises(RaiseException, match="crm_history_truncate_forbidden"):
+            with connection.transaction():
+                with connection.cursor() as cursor:
+                    cursor.execute("TRUNCATE crm_lead_events")
+
+        assert PostgresAuditSink(connection).verify()

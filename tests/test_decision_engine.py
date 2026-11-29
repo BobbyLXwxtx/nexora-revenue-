@@ -15,6 +15,7 @@ from control_plane.decision_engine import (
     GateStatus,
     Recommendation,
     ReviewerVote,
+    RiskExposure,
     RiskEvidence,
     TargetEnvironment,
 )
@@ -198,7 +199,7 @@ def test_code_generation_enforces_its_tighter_risk_limit() -> None:
             action=ActionType.CODE_GENERATION,
             risk=RiskEvidence(
                 0, 0, 100, 0, 0, 0,
-                frozenset({__import__("control_plane.decision_engine", fromlist=["RiskExposure"]).RiskExposure.EXTERNAL_INTEGRATION}),
+                frozenset({RiskExposure.EXTERNAL_INTEGRATION}),
             ),
         )
     )

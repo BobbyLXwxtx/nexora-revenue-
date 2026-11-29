@@ -86,19 +86,19 @@ class PostgresExternalEventNormalizer:
                 )
                 cursor.execute(
                     """
-                    SELECT pv.policy_version_id
+                    SELECT pv.policy_version_id,
+                           (pv.expires_at IS NULL OR pv.expires_at > now())
                       FROM policy_version_activations AS activation
                       JOIN policy_versions AS pv
                         ON pv.policy_version_id = activation.policy_version_id
                      WHERE activation.effective_at <= now()
-                       AND (pv.expires_at IS NULL OR pv.expires_at > now())
                      ORDER BY activation.effective_at DESC, activation.created_at DESC
                      LIMIT 1
                     """
                 )
                 active_policy = cursor.fetchone()
-                if active_policy is None:
-                    # No active approved policy: keep every receipt pending.
+                if active_policy is None or not active_policy[1]:
+                    # The latest activation is absent or expired; never fall back.
                     return 0
                 policy_version_id = str(active_policy[0])
                 cursor.execute(

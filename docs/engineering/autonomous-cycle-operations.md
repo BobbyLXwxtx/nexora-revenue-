@@ -64,3 +64,10 @@ Before activating a scheduled runner, verify:
 - executor handlers are action-key allowlisted and idempotent;
 - no worker can access arbitrary SQL, production credentials or external network access outside approved adapters;
 - alerts and incident response are exercised.
+
+
+## Backlog queue and task assignment
+
+The PostgreSQL decision ledger exposes a priority-ordered work-item listing and an atomic claim operation. Claims are serialized with a transaction-scoped advisory lock and append only a `queued → triaged` event naming the worker. The decision runtime does not need UPDATE privilege on the immutable work-item row.
+
+Agents may advance bounded working states and attach validation evidence. PostgreSQL rejects `approved`, `merged`, `completed`, `reverted` and `rejected` transitions unless the authenticated database session inherits the separate `nexora_engineering_approver` group. That role currently has no login, no assigned membership and no grants; therefore terminal states remain unavailable in the current runtime. It is a reserved future role, not an active credential.

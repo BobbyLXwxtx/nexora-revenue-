@@ -1,0 +1,47 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      NEXORA_ENV: local
+      NEXORA_CRM_API_ENABLED: "false"
+      NEXORA_TWILIO_ENABLED: "false"
+      NEXORA_GRAPH_MAIL_ENABLED: "false"
+    expose:
+      - "8000"
+    networks:
+      - nexora-internal
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  proxy:
+    build:
+      context: .
+      dockerfile: deploy/proxy/Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - nexora-internal
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+      - /var/cache/nginx:size=16m
+      - /var/run:size=1m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+networks:
+  nexora-internal:
+    driver: bridge

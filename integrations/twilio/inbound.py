@@ -1,8 +1,8 @@
 """Fail-closed, inbound-only Twilio Voice webhook core.
 
 This module is framework agnostic. The HTTP adapter must pass the exact externally
-configured webhook URL and the raw form fields after parsing application/x-www-form-urlencoded.
-It deliberately has no Twilio REST client and cannot initiate outbound calls.
+configured webhook URL and parsed form fields. It deliberately has no Twilio REST client
+and cannot initiate outbound calls.
 """
 
 from __future__ import annotations
@@ -55,14 +55,9 @@ class TwilioSignatureValidator:
     def validate(self, *, url: str, params: dict[str, str], signature: str) -> bool:
         if not url.startswith("https://") or not signature:
             return False
-        # Twilio's validator sorts parameter names and appends each value to the URL.
-        material = url + "".join(
-            key + params[key] for key in sorted(params)
-        )
+        material = url + "".join(key + params[key] for key in sorted(params))
         digest = hmac.new(
-            self._auth_token.encode("utf-8"),
-            material.encode("utf-8"),
-            hashlib.sha1,
+            self._auth_token.encode("utf-8"), material.encode("utf-8"), hashlib.sha1
         ).digest()
         expected = base64.b64encode(digest).decode("ascii")
         return hmac.compare_digest(expected, signature)
@@ -126,7 +121,12 @@ class InboundCallController:
         caller = params.get("From", "")
         dialed = params.get("To", "")
         speech = params.get("SpeechResult", "").strip()
-        if not call_sid or not self._valid_phone(caller) or not dialed or not speech:
+        if (
+            not call_sid
+            or not self._valid_phone(caller)
+            or not self._valid_phone(dialed)
+            or not speech
+        ):
             self._audit.append_call_event(
                 provider_event_id=call_sid or "unknown",
                 event_type="inbound_call.capture_rejected",
@@ -138,7 +138,7 @@ class InboundCallController:
                 self._twiml("We could not capture that enquiry. Please call again."),
             )
         try:
-            lead_id = self._lead_intake.capture_inbound_enquiry(
+            self._lead_intake.capture_inbound_enquiry(
                 provider_event_id=call_sid,
                 caller_e164=caller,
                 dialed_number=dialed,
@@ -160,12 +160,12 @@ class InboundCallController:
             event_type="inbound_call.crm_handoff_completed",
             outcome="captured",
         )
-        # Lead ID is intentionally not spoken or returned to the caller.
-        _ = lead_id
         return InboundCallResult(
             200,
             "application/xml; charset=utf-8",
-            self._twiml("Thank you. Your enquiry has been passed to our team for follow-up. Goodbye."),
+            self._twiml(
+                "Thank you. Your enquiry has been passed to our team for follow-up. Goodbye."
+            ),
         )
 
     def _verified(self, url: str, params: dict[str, str], signature: str) -> bool:

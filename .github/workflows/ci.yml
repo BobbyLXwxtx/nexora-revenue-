@@ -40,6 +40,8 @@ jobs:
         run: ruff check .
       - name: Apply PostgreSQL migrations
         run: python -m control_plane.migrations
+      - name: Apply least-privilege service role grants
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/roles/bootstrap_service_roles.sql
       - name: Unit and database integration tests
         run: pytest
       - name: Verify migration replay is idempotent

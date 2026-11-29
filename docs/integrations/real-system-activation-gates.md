@@ -4,7 +4,7 @@ This document separates committed implementation from live external operation.
 
 | Integration | Implemented baseline | Still required before activation |
 |---|---|---|
-| Internal CRM | PostgreSQL lead schema, encrypted inbound lead repository, idempotency, staff-review task, append-only event history | Approved database instance, production role grants, key management/rotation, access and retention review, authenticated CRM user/API |
+| Internal CRM | PostgreSQL lead schema, encrypted inbound lead repository, list/detail/update actions, optimistic concurrency, role/scope-gated service, idempotency, staff-review task, append-only event history | Approved database instance, production role grants, Entra/OIDC token verification and middleware, authenticated CRM API endpoints, key management/rotation, access and retention review |
 | Outlook email | Microsoft 365 / Outlook integration direction only | Mailbox connection, OAuth consent, approved sender, CASL consent and suppression controls, human approval, audit and delivery tests |
 | Twilio Voice | Signed inbound webhook controller, bounded ASGI endpoints, disabled-by-default app, encrypted CRM handoff, call audit | Twilio account/number, secret store, public HTTPS hosting, privacy/legal review, approved caller notice/retention, sandbox test, explicit operational activation |
 | Azure | Azure target architecture | Subscription, Entra tenant, region/data-residency review, cost estimate, separate spending and deployment approval |

@@ -84,9 +84,17 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
             ("engineering_observations", "SELECT"): False,
             ("decision_evaluations", "SELECT"): False,
             ("crm_leads", "SELECT"): False,
+            ("policy_versions", "SELECT"): False,
+            ("policy_version_activations", "SELECT"): False,
             ("crm_leads", "INSERT"): False,
         },
         "nexora_decision_runtime": {
+            ("policy_versions", "SELECT"): True,
+            ("policy_version_activations", "SELECT"): True,
+            ("policy_versions", "INSERT"): False,
+            ("policy_versions", "UPDATE"): False,
+            ("policy_version_activations", "INSERT"): False,
+            ("policy_version_activations", "UPDATE"): False,
             ("decision_evaluations", "SELECT"): True,
             ("decision_evaluations", "INSERT"): True,
             ("assumption_records", "INSERT"): True,
@@ -198,6 +206,7 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                 "engineering_observations",
                 "engineering_observation_events",
                 "engineering_external_event_receipts",
+                "engineering_external_receipt_events",
             ]
             roles = [
                 "nexora_twilio_intake",

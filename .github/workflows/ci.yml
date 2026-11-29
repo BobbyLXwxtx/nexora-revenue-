@@ -56,6 +56,27 @@ jobs:
           )
           PY
           pip-audit --strict --requirement /tmp/nexora-audit-requirements.txt
+      - name: Validate Azure Bicep infrastructure
+        run: |
+          curl --fail --silent --show-error --location \
+            https://github.com/Azure/bicep/releases/download/v0.49.2/bicep-linux-x64 \
+            --output /tmp/bicep
+          chmod 0755 /tmp/bicep
+          /tmp/bicep --version
+          /tmp/bicep build infrastructure/azure/main.bicep --stdout > /tmp/nexora-azure-template.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          template = json.loads(Path("/tmp/nexora-azure-template.json").read_text(encoding="utf-8"))
+          parameters = json.loads(
+              Path("infrastructure/azure/parameters.dev.example.json").read_text(encoding="utf-8")
+          )
+          assert parameters["parameters"]["deployResources"]["value"] is False
+          assert parameters["parameters"]["enableCycleJob"]["value"] is False
+          assert parameters["parameters"]["enableGithubWebhook"]["value"] is False
+          assert set(parameters["parameters"]).issubset(template["parameters"])
+          PY
       - name: Apply PostgreSQL migrations
         run: python -m control_plane.migrations
       - name: Apply least-privilege service role grants

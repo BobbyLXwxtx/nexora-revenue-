@@ -2,47 +2,51 @@
 
 ## Decision and boundary
 
-Twilio is the selected provider for NEXORA inbound voice. This integration is inbound-only. It contains no Twilio REST client, outbound dial capability, SMS capability, payment API, call recording, or audio storage. Speech recognition is used only to capture the caller's live enquiry through Twilio `<Gather>`; it is not an audio recording.
+Twilio is NEXORA's selected provider for inbound voice. The implementation is inbound-only. It contains no outbound dial capability, SMS capability, payment API, call recording, or audio storage. Twilio speech recognition captures a live enquiry through `<Gather>`; it does not store an audio recording.
 
-The webhook core is in `integrations/twilio/inbound.py`; the mountable HTTP boundary is `integrations/twilio/asgi.py` (`TwilioInboundASGI`). The ASGI app exposes POST-only voice and gather paths, enforces a 64 KiB default body limit, requires URL-encoded form content, rejects repeated fields, and validates `X-Twilio-Signature` through the controller before accepting the event. Mount it into the future NEXORA ASGI server with the exact canonical HTTPS URLs supplied to the controller.
+## Implemented components
 
-The hosting layer must still apply TLS, rate limiting, request timeouts, trusted-proxy configuration, health checks, and safe operational logging. The validator uses the exact configured external URL; do not construct that URL from arbitrary `Forwarded` or `X-Forwarded-*` headers. If Twilio URL query parameters are used, include the exact query string in the configured canonical URL. Do not silently rewrite the URL between Twilio and the application.
+- `integrations/twilio/inbound.py`: signature verification, caller disclosure, enquiry capture controller, fail-closed responses.
+- `integrations/twilio/asgi.py`: bounded POST-only ASGI webhook routes, duplicate-header/form rejection, no query-string ambiguity, async thread dispatch.
+- `integrations/twilio/application.py`: environment-driven composition root, request-scoped PostgreSQL connections, disabled by default.
+- `integrations/crm/postgres.py`: encrypted CRM lead persistence, HMAC-keyed idempotency fingerprints, staff-review task creation, idempotent Twilio call audit.
+- `database/migrations/0007_crm_inbound_voice.sql`: CRM leads, follow-up tasks, append-only CRM/call events and indexes.
+
+The CRM stores caller number, dialed number, and speech transcript as AES-256-GCM ciphertext. A separate HMAC key fingerprints the request for duplicate detection without storing raw PII or a plain SHA hash. The key material must be supplied through a secret manager; no key is committed. The app refuses to start when enabled without its required database, Twilio, canonical URL, encryption, and fingerprint configuration.
+
+Each unique Twilio CallSid creates one lead and one staff-review task. Replays with the same content return the same lead. Reuse of a CallSid with changed content is rejected. Contact permission remains `unknown`; receiving an inbound call is not treated as permission for later marketing contact. CRM creation and its audit event are committed transactionally.
 
 ## Call flow
 
-`Twilio inbound call → HTTPS ASGI endpoint → signature verification → AI disclosure → speech Gather → signature verification → validated enquiry → governed CRM LeadIntakePort → append-only audit event → caller confirmation`.
+`Twilio inbound call → HTTPS ASGI endpoint → X-Twilio-Signature validation → AI disclosure → speech Gather → signature validation → encrypted CRM lead + staff-review task → append-only audit → caller confirmation`.
 
-The AI assistant identifies itself at the beginning. It only captures an enquiry and passes it to staff. It must not quote prices, promise availability, book appointments, make service guarantees, collect card/banking data, or make contractual commitments. No call recording is enabled. If CRM handoff fails, the webhook returns a retry message and a failure audit event; it must not claim the enquiry was saved.
+The greeting identifies NEXORA's assistant as AI and tells callers not to share card or banking information. The system only captures an enquiry and passes it to staff. It must not quote prices, promise availability, book appointments, make service guarantees, collect payment information, or make contractual commitments. No recording is enabled.
 
-`LeadIntakePort.capture_inbound_enquiry` is the integration contract for the internal CRM service. The concrete CRM repository and production data-protection controls remain a separate implementation gate. It must be idempotent on `(provider, provider_event_id)` (Twilio CallSid), validate and normalize phone numbers, classify and minimize personal information, attach source/provenance metadata, and create a staff-review task. It must not directly trigger outbound email, SMS, or calls. A CRM record is not a permission to contact someone.
+If CRM persistence fails, the caller is not told that the enquiry was saved. The handler returns a retry response. A repeated webhook with the same CallSid and same payload is idempotent.
 
-`CallAuditPort` must append an event to the NEXORA audit chain. Audit payloads should contain event IDs, event type, outcome, timestamps, and minimal references; do not store full phone numbers or raw speech in ordinary logs. Retention and restricted access must be approved before live use.
+## Configuration
 
-## Required configuration (names only; no secrets committed)
+Required when `NEXORA_TWILIO_ENABLED=true`:
 
-- `NEXORA_TWILIO_ACCOUNT_SID`
-- `NEXORA_TWILIO_AUTH_TOKEN` (secret; local secret store or Azure Key Vault only)
-- `NEXORA_TWILIO_VOICE_WEBHOOK_URL` (canonical HTTPS URL)
-- `NEXORA_TWILIO_GATHER_WEBHOOK_URL` (canonical HTTPS URL)
-- `NEXORA_TWILIO_ENABLED=false` (must remain false until approvals and a live endpoint exist)
+- `NEXORA_DATABASE_URL`
+- `NEXORA_TWILIO_AUTH_TOKEN` — Twilio auth token; secret
+- `NEXORA_TWILIO_VOICE_WEBHOOK_URL` — exact canonical HTTPS URL
+- `NEXORA_TWILIO_GATHER_WEBHOOK_URL` — exact canonical HTTPS URL
+- `NEXORA_CRM_ENCRYPTION_KEY` — base64-encoded 32-byte AES-256 key
+- `NEXORA_CRM_FINGERPRINT_KEY` — base64-encoded key of at least 32 bytes
 
-The account SID is an identifier, not an authentication credential. Never commit tokens, phone numbers, customer data, or webhook signatures. Rotate a token if it is exposed. Validate webhook signatures on every inbound webhook, including status callbacks if later added.
+`NEXORA_TWILIO_ENABLED=false` is the repository default. Store keys in a local secret manager during development and Azure Key Vault if Azure is later approved and provisioned. Do not use `.env.example` for real credentials. Rotate keys through a separately designed key-versioned migration process; current encryption has no automated key rotation.
 
-## Twilio Console configuration — deferred
+## HTTP and deployment requirements
 
-After privacy/legal review and explicit activation approval, configure the purchased/assigned Twilio number's **A Call Comes In** webhook to the canonical voice URL using POST. Configure the Gather action URL in application settings. Do not configure outbound Voice APIs, messaging, recording, transcription, or paid add-ons. No number purchase or account activation is part of this implementation.
+The ASGI application is mountable but is not deployed or exposed to the internet. A future hosting layer must provide TLS, rate limits, request timeouts, trusted proxy configuration, health checks, restricted network access, and safe operational logging. The signature validator must use the exact external URL Twilio called. The ASGI adapter rejects query strings to avoid URL canonicalization ambiguity. Do not construct external URLs from arbitrary forwarded headers.
 
 ## Canada / Alberta release gates
 
-Before accepting real callers, obtain qualified review of the precise call flow under Alberta PIPA and applicable federal privacy/telecommunications requirements. Publish an appropriate privacy notice, define purpose and retention, restrict access, document processors and cross-border data flows, and establish a caller request/complaint path. The greeting discloses that the caller is speaking with an automated AI assistant. If recording or storing audio is ever proposed, treat it as a separate design and approval decision; it is not enabled here. Confirm Twilio processing locations, subprocessors, contractual terms, and data residency against the actual account configuration; an Alberta business location does not itself guarantee Alberta data residency.
+Before live callers are accepted, obtain qualified review of the exact call flow under Alberta PIPA and applicable federal privacy/telecommunications requirements. Approve the privacy notice, collection purpose, retention schedule, access roles, breach process, caller request/complaint path, and cross-border processor/data-flow assessment. Confirm Twilio processing locations, subprocessors, and contractual terms; an Alberta business location does not guarantee Alberta data residency.
+
+No Twilio account creation, phone-number purchase, paid usage, production credentials, Azure provisioning, production deployment, outbound calls, SMS, recording, or payment functionality is authorized by this implementation.
 
 ## Testing
 
-- `tests/test_twilio_inbound.py`: signature rejection, caller disclosure, no recording/dial TwiML, CRM handoff, CRM outage behavior, invalid caller number rejection, and signature tampering.
-- `tests/test_twilio_asgi.py`: route behavior, signed request, XML response, and repeated-field rejection.
-
-Tests use synthetic values and do not contact Twilio.
-
-## Explicitly not authorized
-
-No Twilio account creation, number purchase, paid usage, external contact, outbound calls, SMS, recording, production credentials, Azure provisioning, production deployment, or payment functionality.
+Synthetic tests cover webhook signature verification, AI disclosure, no recording/dial TwiML, CRM handoff failure, request limits and header/form ambiguity, disabled-by-default startup, AES-GCM field encryption, keyed fingerprints, persistent lead idempotency, staff-review task creation, PII exclusion from audit payloads, and audit-chain integrity. CI tests use disposable PostgreSQL; they do not contact Twilio or use real customer data.

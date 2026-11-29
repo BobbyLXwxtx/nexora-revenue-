@@ -191,12 +191,16 @@ def test_authenticated_receipt_becomes_deduplicated_review_task_only() -> None:
             assert item[8] == 100
             assert float(item[9]) == 80.0
 
+    # Verify absence through the CI database administrator, not the worker identity.
+    import psycopg
+
+    with psycopg.connect(DSN) as audit_connection:
+        with audit_connection.cursor() as cursor:
             cursor.execute(
                 """
                 SELECT COUNT(*)
                   FROM execution_requests
-                 WHERE action_key <> 'mock.record_test_event'
-                   AND request_payload->>'source_ref' = %s
+                 WHERE request_payload->>'source_ref' = %s
                 """,
                 (event.source_ref,),
             )

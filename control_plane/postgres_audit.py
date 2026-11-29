@@ -5,7 +5,6 @@ import hashlib
 import json
 from typing import Any
 from uuid import UUID
-
 GENESIS_HASH = "0" * 64
 _AUDIT_LOCK_KEY = (1313165394, 1)
 

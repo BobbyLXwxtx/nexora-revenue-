@@ -99,7 +99,8 @@ def test_decision_ledger_records_decision_assumption_and_hash_chained_audit() ->
         ledger.record_assumption(record=assumption)
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT recommendation, confidence_score, risk_score FROM decision_evaluations WHERE decision_id = %s",
+                "SELECT recommendation, confidence_score, risk_score "
+                "FROM decision_evaluations WHERE decision_id = %s",
                 (request.decision_id,),
             )
             assert cursor.fetchone() == ("execute", 100, 0)
@@ -209,7 +210,8 @@ def test_cycle_run_is_persisted_as_an_immutable_record() -> None:
         )
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT observations_reviewed, decisions_recorded, work_items_created FROM autonomous_cycle_runs WHERE cycle_id = %s",
+                "SELECT observations_reviewed, decisions_recorded, work_items_created "
+                "FROM autonomous_cycle_runs WHERE cycle_id = %s",
                 (cycle_id,),
             )
             assert cursor.fetchone() == (12, 8, 3)

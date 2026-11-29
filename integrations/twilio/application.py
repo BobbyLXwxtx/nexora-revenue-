@@ -54,8 +54,19 @@ def create_app(environ: Mapping[str, str] | None = None):
     token = settings["NEXORA_TWILIO_AUTH_TOKEN"]
     voice_url = settings["NEXORA_TWILIO_VOICE_WEBHOOK_URL"]
     gather_url = settings["NEXORA_TWILIO_GATHER_WEBHOOK_URL"]
-    encryption_key = settings["NEXORA_CRM_ENCRYPTION_KEY"]
-    fingerprint_key = settings["NEXORA_CRM_FINGERPRINT_KEY"]
+    try:
+        encryption_key = base64.b64decode(
+            settings["NEXORA_CRM_ENCRYPTION_KEY"], validate=True
+        )
+        fingerprint_key = base64.b64decode(
+            settings["NEXORA_CRM_FINGERPRINT_KEY"], validate=True
+        )
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("crm_keys_must_be_valid_base64") from exc
+    if len(encryption_key) != 32 or len(fingerprint_key) < 32:
+        raise RuntimeError("crm_key_lengths_invalid")
+    if not voice_url.startswith("https://") or not gather_url.startswith("https://"):
+        raise RuntimeError("twilio_webhook_urls_must_be_https")
 
     @contextmanager
     def controller_scope() -> Iterator[InboundCallController]:
@@ -73,10 +84,8 @@ def create_app(environ: Mapping[str, str] | None = None):
                 validator=TwilioSignatureValidator(token),
                 lead_intake=PostgresCrmLeadIntake(
                     connection,
-                    protector=AesGcmFieldProtector.from_base64(encryption_key),
-                    fingerprinter=HmacRequestFingerprinter(
-                        base64.b64decode(fingerprint_key, validate=True)
-                    ),
+                    protector=AesGcmFieldProtector(encryption_key),
+                    fingerprinter=HmacRequestFingerprinter(fingerprint_key),
                 ),
                 audit=PostgresTwilioCallAudit(connection),
                 public_voice_url=voice_url,

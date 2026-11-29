@@ -9,6 +9,7 @@ The authenticated internal CRM API is implemented as a mountable ASGI applicatio
 | Method | Route | Action |
 |---|---|---|
 | GET | `/crm/leads` | Paginated lead summaries; optional status, limit, offset |
+| GET | `/crm/metrics` | Role-scoped aggregate pipeline counts; does not return lead PII |
 | GET | `/crm/leads/{lead_id}` | Lead detail, including decrypted contact/enquiry fields, subject to role and record scope |
 | PATCH | `/crm/leads/{lead_id}` | Update status and/or owner with required optimistic `expected_version` |
 
@@ -28,7 +29,7 @@ The Entra app registration must expose the CRM API audience and define the follo
 - `COMPLIANCE_ADMINISTRATOR`
 - `READ_ONLY_ANALYST`
 
-Assign roles only through separately approved identity governance. Sales representatives are restricted to their assigned lead queue and assigned lead records. Managers can reassign leads. Read-only analysts can list summary fields but cannot retrieve personal lead details or update records. Every list, detail, and update operation is audited.
+Assign roles only through separately approved identity governance. Sales representatives are restricted to their assigned lead queue and assigned lead records. Managers can reassign leads. Read-only analysts can list summary fields but cannot retrieve personal lead details or update records. Every list, detail, update, and aggregate metrics operation is audited. Sales representatives receive aggregate counts limited to their own assigned records; management and analyst roles receive organization-level aggregate counts according to the service role matrix.
 
 The Entra API audience is configured separately as `NEXORA_ENTRA_CRM_API_CLIENT_ID`; the comma-separated `NEXORA_ENTRA_ALLOWED_CLIENT_IDS` setting restricts which client applications may call the API. The allowlist must contain only approved application IDs and must be reviewed when an app is added or retired.  the Microsoft Graph client application uses `NEXORA_ENTRA_CLIENT_ID`. They are not assumed to be the same registration.
 

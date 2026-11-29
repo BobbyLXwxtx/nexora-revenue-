@@ -46,7 +46,8 @@ class TwilioInboundASGI:
         headers = dict(scope.get("headers", []))
         content_type = headers.get(b"content-type", b"").split(b";", 1)[0].strip().lower()
         if content_type != b"application/x-www-form-urlencoded":
-            await self._respond(send, InboundCallResult(415, "text/plain", "Unsupported Media Type"))
+            result = InboundCallResult(415, "text/plain", "Unsupported Media Type")
+            await self._respond(send, result)
             return
         signature = headers.get(b"x-twilio-signature", b"").decode("ascii", errors="ignore")
         body = await self._read_body(receive)

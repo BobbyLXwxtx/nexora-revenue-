@@ -194,6 +194,26 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                         )
 
 
+
+def test_engineering_approver_role_is_unassigned_and_not_inherited() -> None:
+    import psycopg
+
+    with psycopg.connect(DSN) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole
+                  FROM pg_roles
+                 WHERE rolname = 'nexora_engineering_approver'
+                """
+            )
+            assert cursor.fetchone() == (False, False, False, False)
+            cursor.execute(
+                "SELECT pg_has_role('nexora_decision_runtime', "
+                "'nexora_engineering_approver', 'MEMBER')"
+            )
+            assert cursor.fetchone()[0] is False
+
 def test_service_roles_cannot_create_schema_objects() -> None:
     import psycopg
 

@@ -27,3 +27,16 @@ reporting. CI applies the script to an ephemeral PostgreSQL database and runs
 negative ACL tests. This is not a live database deployment: an authorized DBA
 must apply it to a separately provisioned database, bind unique login principals,
 and repeat the checks using those actual principals before any service is enabled.
+
+## Dedicated runtime database identities
+
+CRM, Twilio inbound, and Outlook database scopes now verify their authenticated
+PostgreSQL login before repository use. Each must inherit exactly one assigned
+NEXORA service role; privileged, shared, impersonated, cross-service, or
+non-inheriting identities fail closed. See
+`docs/security/runtime-database-identity.md`.
+
+The CI suite creates a synthetic PostgreSQL CRM login and tests both its
+permitted and forbidden service identity claims. This remains an ephemeral test:
+real environment principals must be provisioned by an authorized DBA, configured
+through the approved secret/managed-identity path, and independently verified.

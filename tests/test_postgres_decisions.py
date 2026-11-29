@@ -90,7 +90,7 @@ def test_decision_ledger_records_decision_assumption_and_hash_chained_audit() ->
             scope="nonproduction_tooling",
             reason="No charting package is approved in the dependency baseline",
             decision="Use native HTML and CSS for the internal status view",
-            source_ref="docs/architecture/ADR-0001-modular-monolith.md",
+            source_ref="approved:docs/architecture/ADR-0001-modular-monolith.md",
             confidence_score=96,
             policy_version_id=POLICY,
             artifact_digest=DIGEST,

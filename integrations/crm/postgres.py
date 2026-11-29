@@ -1,4 +1,4 @@
-"""Encrypted, idempotent PostgreSQL CRM intake for inbound Twilio enquiries."""
+"""Encrypted PostgreSQL CRM repositories for inbound lead capture and staff operations."""
 
 from __future__ import annotations
 
@@ -7,8 +7,10 @@ import hashlib
 import hmac
 import os
 import re
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Protocol
-from uuid import NAMESPACE_URL, uuid4, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from psycopg.types.json import Jsonb
 
@@ -16,9 +18,34 @@ from psycopg.types.json import Jsonb
 class FieldProtector(Protocol):
     def protect(self, *, field_name: str, plaintext: str) -> bytes: ...
 
+    def unprotect(self, *, field_name: str, ciphertext: bytes) -> str: ...
+
 
 class RequestFingerprinter(Protocol):
     def fingerprint(self, *, value: bytes) -> str: ...
+
+
+@dataclass(frozen=True, slots=True)
+class CRMLeadSummary:
+    lead_id: str
+    status: str
+    owner_id: str
+    contact_permission_status: str
+    version: int
+    created_at: datetime
+    last_verified_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class CRMLeadDetail:
+    summary: CRMLeadSummary
+    caller_e164: str
+    dialed_number: str
+    enquiry_text: str
+
+
+class CRMLeadVersionConflict(RuntimeError):
+    """Raised when a CRM update uses a stale lead version."""
 
 
 class AesGcmFieldProtector:
@@ -46,6 +73,16 @@ class AesGcmFieldProtector:
         )
         return nonce + ciphertext
 
+    def unprotect(self, *, field_name: str, ciphertext: bytes) -> str:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+        if len(ciphertext) < 28:
+            raise ValueError("crm_ciphertext_invalid")
+        plaintext = AESGCM(self._key).decrypt(
+            ciphertext[:12], ciphertext[12:], field_name.encode("utf-8")
+        )
+        return plaintext.decode("utf-8", errors="strict")
+
 
 class HmacRequestFingerprinter:
     """Keyed request fingerprint prevents raw PII or dictionary hashes in dedupe metadata."""
@@ -60,7 +97,14 @@ class HmacRequestFingerprinter:
 
 
 class PostgresCrmLeadIntake:
-    """Persist encrypted inbound leads and one staff-review task per provider CallSid."""
+    """Persistent CRM read/write boundary; call only behind authenticated CRM services."""
+
+    _STATUS_TRANSITIONS = {
+        "needs_review": frozenset({"in_progress", "closed"}),
+        "in_progress": frozenset({"qualified", "closed"}),
+        "qualified": frozenset({"closed"}),
+        "closed": frozenset(),
+    }
 
     def __init__(
         self,
@@ -91,11 +135,11 @@ class PostgresCrmLeadIntake:
 
         canonical = (
             provider_event_id.encode()
-            + b"\0"
+            + b"\\0"
             + caller_e164.encode()
-            + b"\0"
+            + b"\\0"
             + dialed_number.encode()
-            + b"\0"
+            + b"\\0"
             + enquiry.encode()
         )
         fingerprint = self._fingerprinter.fingerprint(value=canonical)
@@ -199,9 +243,163 @@ class PostgresCrmLeadIntake:
                 )
                 return str(lead_id)
 
+    def list_leads(
+        self, *, status: str | None = None, limit: int = 50, offset: int = 0
+    ) -> tuple[CRMLeadSummary, ...]:
+        if status is not None and status not in self._STATUS_TRANSITIONS:
+            raise ValueError("crm_lead_status_invalid")
+        if not 1 <= limit <= 100 or offset < 0:
+            raise ValueError("crm_pagination_invalid")
+        with self._connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT lead_id, status, owner_id, contact_permission_status,
+                       version, created_at, last_verified_at
+                  FROM crm_leads
+                 WHERE (%s IS NULL OR status = %s)
+                 ORDER BY created_at DESC, lead_id
+                 LIMIT %s OFFSET %s
+                """,
+                (status, status, limit, offset),
+            )
+            rows = cursor.fetchall()
+        return tuple(self._summary(row) for row in rows)
+
+    def get_lead(self, *, lead_id: str) -> CRMLeadDetail | None:
+        with self._connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT lead_id, status, owner_id, contact_permission_status,
+                       version, created_at, last_verified_at,
+                       caller_e164_ciphertext, dialed_number_ciphertext,
+                       enquiry_text_ciphertext
+                  FROM crm_leads WHERE lead_id = %s
+                """,
+                (UUID(lead_id),),
+            )
+            row = cursor.fetchone()
+        if row is None:
+            return None
+        return CRMLeadDetail(
+            summary=self._summary(row[:7]),
+            caller_e164=self._protector.unprotect(
+                field_name="caller_e164", ciphertext=bytes(row[7])
+            ),
+            dialed_number=self._protector.unprotect(
+                field_name="dialed_number", ciphertext=bytes(row[8])
+            ),
+            enquiry_text=self._protector.unprotect(
+                field_name="enquiry_text", ciphertext=bytes(row[9])
+            ),
+        )
+
+    def update_lead(
+        self,
+        *,
+        lead_id: str,
+        actor_id: str,
+        expected_version: int,
+        status: str | None = None,
+        owner_id: str | None = None,
+    ) -> CRMLeadSummary:
+        if not actor_id or len(actor_id) > 128:
+            raise ValueError("crm_actor_required")
+        if expected_version < 1:
+            raise ValueError("crm_expected_version_invalid")
+        if status is not None and status not in self._STATUS_TRANSITIONS:
+            raise ValueError("crm_lead_status_invalid")
+        if owner_id is not None and (not owner_id.strip() or len(owner_id) > 128):
+            raise ValueError("crm_lead_owner_invalid")
+
+        lead_uuid = UUID(lead_id)
+        event_id = uuid4()
+        with self._connection.transaction():
+            with self._connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT status, owner_id, version
+                      FROM crm_leads WHERE lead_id = %s FOR UPDATE
+                    """,
+                    (lead_uuid,),
+                )
+                current = cursor.fetchone()
+                if current is None:
+                    raise LookupError("crm_lead_not_found")
+                old_status, old_owner, current_version = current
+                if current_version != expected_version:
+                    raise CRMLeadVersionConflict("crm_lead_version_conflict")
+                next_status = status or old_status
+                next_owner = owner_id.strip() if owner_id is not None else old_owner
+                if next_status != old_status and next_status not in self._STATUS_TRANSITIONS[
+                    old_status
+                ]:
+                    raise ValueError("crm_lead_status_transition_invalid")
+                if next_status == old_status and next_owner == old_owner:
+                    raise ValueError("crm_lead_update_has_no_changes")
+                cursor.execute(
+                    """
+                    UPDATE crm_leads
+                       SET status = %s, owner_id = %s, version = version + 1
+                     WHERE lead_id = %s AND version = %s
+                    RETURNING lead_id, status, owner_id, contact_permission_status,
+                              version, created_at, last_verified_at
+                    """,
+                    (next_status, next_owner, lead_uuid, expected_version),
+                )
+                updated = cursor.fetchone()
+                if updated is None:
+                    raise CRMLeadVersionConflict("crm_lead_version_conflict")
+                cursor.execute(
+                    """
+                    INSERT INTO crm_lead_events
+                        (event_id, lead_id, event_type, actor_id, payload)
+                    VALUES (%s, %s, 'crm.lead.updated', %s, %s)
+                    """,
+                    (
+                        event_id,
+                        lead_uuid,
+                        actor_id,
+                        Jsonb(
+                            {
+                                "previous_status": old_status,
+                                "new_status": next_status,
+                                "previous_owner": old_owner,
+                                "new_owner": next_owner,
+                                "version": updated[4],
+                            }
+                        ),
+                    ),
+                )
+                from control_plane.postgres_audit import PostgresAuditSink
+
+                PostgresAuditSink(self._connection).append(
+                    event_id=str(event_id),
+                    event_type="crm.lead.updated",
+                    actor_id=actor_id,
+                    payload={
+                        "lead_id": str(lead_uuid),
+                        "previous_status": old_status,
+                        "new_status": next_status,
+                        "version": updated[4],
+                    },
+                )
+        return self._summary(updated)
+
+    @staticmethod
+    def _summary(row: tuple[Any, ...]) -> CRMLeadSummary:
+        return CRMLeadSummary(
+            lead_id=str(row[0]),
+            status=row[1],
+            owner_id=row[2],
+            contact_permission_status=row[3],
+            version=row[4],
+            created_at=row[5],
+            last_verified_at=row[6],
+        )
+
     @staticmethod
     def _valid_phone(value: str) -> bool:
-        return bool(re.fullmatch(r"\+[1-9]\d{7,14}", value))
+        return bool(re.fullmatch(r"\\+[1-9]\\d{7,14}", value))
 
 
 class PostgresTwilioCallAudit:

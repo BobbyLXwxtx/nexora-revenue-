@@ -14,4 +14,4 @@ def test_executive_dashboard_is_interactive_and_discloses_unavailable_live_data(
     assert 'src="/dashboard.js"' in dashboard
     assert "fetch('/api/crm/metrics'" in script
     assert "Authentication required" in script
-    assert "No fallback figures" in script
+    assert "no fallback figures" in script

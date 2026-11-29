@@ -13,11 +13,11 @@ class ImmutablePolicyError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class PolicyVersion:
-    """An immutable snapshot. A change requires a new version identifier."""
+    """An immutable canonical JSON snapshot with a verifiable content digest."""
 
     artifact_key: str
     version: str
-    content: dict[str, Any]
+    content_json: str
     checksum_sha256: str
 
     @classmethod
@@ -26,15 +26,19 @@ class PolicyVersion:
     ) -> PolicyVersion:
         if not artifact_key.strip() or not version.strip():
             raise ValueError("policy_identity_required")
-        canonical = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        canonical = json.dumps(
+            content, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        )
         checksum = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-        return cls(artifact_key, version, content, checksum)
+        return cls(artifact_key, version, canonical, checksum)
+
+    @property
+    def content(self) -> dict[str, Any]:
+        """Return a detached copy; callers cannot mutate the stored snapshot."""
+        return json.loads(self.content_json)
 
     def verify_integrity(self) -> bool:
-        canonical = json.dumps(
-            self.content, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-        )
-        actual = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        actual = hashlib.sha256(self.content_json.encode("utf-8")).hexdigest()
         return actual == self.checksum_sha256
 
 

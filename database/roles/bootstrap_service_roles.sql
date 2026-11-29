@@ -48,7 +48,6 @@ GRANT SELECT (lead_id, source_system, source_event_id, request_fingerprint)
     ON crm_leads TO nexora_twilio_intake;
 GRANT INSERT ON crm_leads, crm_follow_up_tasks, crm_lead_events, twilio_call_events
     TO nexora_twilio_intake;
-GRANT SELECT ON twilio_call_events TO nexora_twilio_intake;
 
 -- CRM staff API can read operational CRM data and update only governed lifecycle fields.
 GRANT SELECT ON crm_leads, crm_follow_up_tasks, crm_lead_events TO nexora_crm_api;
@@ -56,9 +55,10 @@ GRANT UPDATE (status, owner_id, version) ON crm_leads TO nexora_crm_api;
 GRANT INSERT ON crm_lead_events TO nexora_crm_api;
 
 -- Outlook runtime reads approved policy/template/consent facts and owns only draft outbox.
+GRANT SELECT (lead_id, owner_id) ON crm_leads TO nexora_email_draft_runtime;
 GRANT SELECT ON approved_email_templates, policy_versions, policy_version_activations,
     approval_decisions, email_consent_records, email_consent_revocations,
-    email_suppression_records, crm_leads, email_draft_outbox
+    email_suppression_records, email_draft_outbox
     TO nexora_email_draft_runtime;
 GRANT INSERT ON email_draft_outbox, email_draft_events TO nexora_email_draft_runtime;
 GRANT UPDATE (status, graph_message_id, updated_at)

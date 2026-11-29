@@ -1,0 +1,248 @@
+"""Encrypted, idempotent PostgreSQL CRM intake for inbound Twilio enquiries."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import os
+import re
+from typing import Any, Protocol
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
+
+from psycopg.types.json import Jsonb
+
+
+class FieldProtector(Protocol):
+    def protect(self, *, field_name: str, plaintext: str) -> bytes: ...
+
+
+class RequestFingerprinter(Protocol):
+    def fingerprint(self, *, value: bytes) -> str: ...
+
+
+class AesGcmFieldProtector:
+    """AES-256-GCM field encryption. Supply a unique key from a secret manager."""
+
+    def __init__(self, key: bytes) -> None:
+        if len(key) != 32:
+            raise ValueError("crm_encryption_key_must_be_32_bytes")
+        self._key = key
+
+    @classmethod
+    def from_base64(cls, encoded_key: str) -> AesGcmFieldProtector:
+        try:
+            key = base64.b64decode(encoded_key, validate=True)
+        except (ValueError, TypeError) as exc:
+            raise ValueError("crm_encryption_key_must_be_valid_base64") from exc
+        return cls(key)
+
+    def protect(self, *, field_name: str, plaintext: str) -> bytes:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+        nonce = os.urandom(12)
+        ciphertext = AESGCM(self._key).encrypt(
+            nonce, plaintext.encode("utf-8"), field_name.encode("utf-8")
+        )
+        return nonce + ciphertext
+
+
+class HmacRequestFingerprinter:
+    """Keyed request fingerprint prevents raw PII or dictionary hashes in dedupe metadata."""
+
+    def __init__(self, key: bytes) -> None:
+        if len(key) < 32:
+            raise ValueError("crm_fingerprint_key_must_be_at_least_32_bytes")
+        self._key = key
+
+    def fingerprint(self, *, value: bytes) -> str:
+        return hmac.new(self._key, value, hashlib.sha256).hexdigest()
+
+
+class PostgresCrmLeadIntake:
+    """Persist encrypted inbound leads and one staff-review task per provider CallSid."""
+
+    def __init__(
+        self,
+        connection: Any,
+        *,
+        protector: FieldProtector,
+        fingerprinter: RequestFingerprinter,
+    ) -> None:
+        self._connection = connection
+        self._protector = protector
+        self._fingerprinter = fingerprinter
+
+    def capture_inbound_enquiry(
+        self,
+        *,
+        provider_event_id: str,
+        caller_e164: str,
+        dialed_number: str,
+        enquiry_text: str,
+    ) -> str:
+        if not provider_event_id or len(provider_event_id) > 128:
+            raise ValueError("invalid_provider_event_id")
+        if not self._valid_phone(caller_e164) or not self._valid_phone(dialed_number):
+            raise ValueError("phone_number_must_be_e164")
+        enquiry = enquiry_text.strip()
+        if not enquiry or len(enquiry) > 4000:
+            raise ValueError("enquiry_text_length_invalid")
+
+        canonical = (
+            provider_event_id.encode()
+            + b"\0"
+            + caller_e164.encode()
+            + b"\0"
+            + dialed_number.encode()
+            + b"\0"
+            + enquiry.encode()
+        )
+        fingerprint = self._fingerprinter.fingerprint(value=canonical)
+        with self._connection.transaction():
+            with self._connection.cursor() as cursor:
+                lead_id = uuid4()
+                cursor.execute(
+                    """
+                    INSERT INTO crm_leads
+                        (lead_id, source_system, source_event_id, source_channel,
+                         caller_e164_ciphertext, dialed_number_ciphertext,
+                         enquiry_text_ciphertext, request_fingerprint,
+                         classification, provenance)
+                    VALUES (%s, 'twilio', %s, 'inbound_voice', %s, %s, %s, %s,
+                            'personal', %s)
+                    ON CONFLICT (source_system, source_event_id) DO NOTHING
+                    RETURNING lead_id
+                    """,
+                    (
+                        lead_id,
+                        provider_event_id,
+                        self._protector.protect(
+                            field_name="caller_e164", plaintext=caller_e164
+                        ),
+                        self._protector.protect(
+                            field_name="dialed_number", plaintext=dialed_number
+                        ),
+                        self._protector.protect(
+                            field_name="enquiry_text", plaintext=enquiry
+                        ),
+                        fingerprint,
+                        Jsonb(
+                            {
+                                "provider": "twilio",
+                                "provider_event_id": provider_event_id,
+                                "source_channel": "inbound_voice",
+                                "trust_level": "provider_signature_verified",
+                                "collection_purpose": "respond_to_inbound_enquiry",
+                            }
+                        ),
+                    ),
+                )
+                inserted = cursor.fetchone()
+                if inserted is None:
+                    cursor.execute(
+                        """
+                        SELECT lead_id, request_fingerprint
+                          FROM crm_leads
+                         WHERE source_system = 'twilio' AND source_event_id = %s
+                         FOR UPDATE
+                        """,
+                        (provider_event_id,),
+                    )
+                    existing = cursor.fetchone()
+                    if existing is None:
+                        raise RuntimeError("crm_idempotency_record_missing")
+                    if not hmac.compare_digest(existing[1].strip(), fingerprint):
+                        raise ValueError("provider_event_id_reused_with_different_payload")
+                    return str(existing[0])
+
+                cursor.execute(
+                    """
+                    INSERT INTO crm_follow_up_tasks (task_id, lead_id, task_type)
+                    VALUES (%s, %s, 'staff_review')
+                    """,
+                    (uuid4(), lead_id),
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO crm_lead_events
+                        (event_id, lead_id, event_type, actor_id, payload)
+                    VALUES (%s, %s, 'crm.lead.created', 'system:twilio-inbound', %s)
+                    """,
+                    (
+                        uuid5(NAMESPACE_URL, f"nexora:crm-lead-created:{provider_event_id}"),
+                        lead_id,
+                        Jsonb(
+                            {
+                                "source_system": "twilio",
+                                "source_channel": "inbound_voice",
+                                "status": "needs_review",
+                                "contact_permission_status": "unknown",
+                            }
+                        ),
+                    ),
+                )
+                from control_plane.postgres_audit import PostgresAuditSink
+
+                PostgresAuditSink(self._connection).append(
+                    event_id=str(
+                        uuid5(NAMESPACE_URL, f"nexora:audit:crm-lead:{provider_event_id}")
+                    ),
+                    event_type="crm.lead.created",
+                    actor_id="system:twilio-inbound",
+                    payload={
+                        "lead_id": str(lead_id),
+                        "source_system": "twilio",
+                        "source_channel": "inbound_voice",
+                        "classification": "personal",
+                    },
+                )
+                return str(lead_id)
+
+    @staticmethod
+    def _valid_phone(value: str) -> bool:
+        return bool(re.fullmatch(r"\+[1-9]\d{7,14}", value))
+
+
+class PostgresTwilioCallAudit:
+    """Idempotent call-event adapter; event payloads intentionally exclude caller PII."""
+
+    def __init__(self, connection: Any) -> None:
+        self._connection = connection
+
+    def append_call_event(
+        self, *, provider_event_id: str, event_type: str, outcome: str
+    ) -> None:
+        if not provider_event_id or not event_type or not outcome:
+            raise ValueError("call_audit_identity_required")
+        event_id = uuid5(
+            NAMESPACE_URL,
+            f"nexora:twilio-call:{provider_event_id}:{event_type}:{outcome}",
+        )
+        with self._connection.transaction():
+            with self._connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO twilio_call_events
+                        (event_id, provider_event_id, event_type, outcome)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (provider_event_id, event_type, outcome) DO NOTHING
+                    RETURNING event_id
+                    """,
+                    (event_id, provider_event_id, event_type, outcome),
+                )
+                inserted = cursor.fetchone()
+                if inserted is None:
+                    return
+                from control_plane.postgres_audit import PostgresAuditSink
+
+                PostgresAuditSink(self._connection).append(
+                    event_id=str(event_id),
+                    event_type=event_type,
+                    actor_id="system:twilio-inbound",
+                    payload={
+                        "provider": "twilio",
+                        "provider_event_id": provider_event_id,
+                        "outcome": outcome,
+                    },
+                )

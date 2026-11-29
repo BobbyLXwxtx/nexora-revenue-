@@ -62,7 +62,7 @@
       <div class="service"><div><strong>Microsoft 365 / Outlook</strong><small>Governed email drafts; no sending route implemented</small></div><span class="state pending">NOT CONNECTED</span></div>
       <div class="service"><div><strong>Identity / Entra ID</strong><small>MSAL authorization-code + PKCE browser client and server JWT validation implemented; tenant, SPA/API apps, scope and role assignments pending</small></div><span class="state pending">CODE READY · NOT CONFIGURED</span></div>
       <div class="service"><div><strong>Azure hosting</strong><small>Deployment-disabled infrastructure baseline; no cloud resources</small></div><span class="state pending">NOT PROVISIONED</span></div>
-      <div class="service"><div><strong>Decision authority & engineering swarm</strong><small>Weighted confidence/risk engine, five-role consensus, safe assumption registry, append-only work ledger and scheduler-neutral cycle coordinator</small></div><span class="state pending">CODED · CI PENDING</span></div>
+      <div class="service"><div><strong>Decision authority & engineering swarm</strong><small>Weighted confidence/risk engine, five-role consensus, safe assumptions, append-only decision/event inbox, self-healing backlog, and one-shot 15-minute cycle CLI</small></div><span class="state ready">CODED · CI PASS</span></div>
       <div class="service"><div><strong>Payments</strong><small>Explicitly excluded from the product and repository scope</small></div><span class="state">EXCLUDED</span></div>
     </section>
 
@@ -78,10 +78,11 @@
       <div class="gate"><span class="dot green"></span><span>MSAL Browser PKCE client, session-scoped cache and same-origin bearer API call implemented</span></div>
       <div class="gate"><span class="dot"></span><span>Entra tenant, SPA/API registrations, delegated scope, app roles and secret manager</span></div>
       <div class="gate"><span class="dot"></span><span>Alberta privacy / telecom review and activation approvals</span></div>
-      <div class="gate"><span class="dot green"></span><span>Decision authority and five-role consensus engine implemented; release-branch CI passed</span></div>
+      <div class="gate"><span class="dot green"></span><span>Decision authority and five-role consensus engine implemented and tested</span></div>
       <div class="gate"><span class="dot green"></span><span>Terminal backlog states require a separate non-login engineering approver group, not granted to agents</span></div>
-      <div class="gate"><span class="dot green"></span><span>Append-only assumptions, cycle and work-item ledger migration authored; CI pending</span></div>
-      <div class="gate"><span class="dot"></span><span>15-minute scheduler, event source and approved agent/action worker host</span></div>
+      <div class="gate"><span class="dot green"></span><span>Append-only decision, assumption, event inbox, cycle and work-item ledger migration tested; stable replay and role isolation passed</span></div>
+      <div class="gate"><span class="dot green"></span><span>Durable PostgreSQL event inbox, one-runner lease and one-shot cycle CLI verified in CI</span></div>
+      <div class="gate"><span class="dot"></span><span>15-minute host scheduler, authenticated event publishers and approved agent/action worker host</span></div>
       <div class="gate"><span class="dot"></span><span>Authorized sandbox and operational readiness</span></div>
     </aside>
 
@@ -94,9 +95,9 @@
       <div class="activity"><time>29 Nov 2026</time><strong>Runtime service identity checks verified against an isolated PostgreSQL login</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Authenticated, role-scoped CRM metrics API and PostgreSQL aggregation integration verified</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Decision authority, confidence/risk routing and five-role consensus implemented</strong><span class="state ready">CI PASS</span></div>
-      <div class="activity"><time>29 Nov 2026</time><strong>Persistent assumption, cycle and self-healing work-item ledger added</strong><span class="state ready">CI PASS</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Persistent decision, assumption, event inbox and self-healing work-item ledger verified</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Strict dependency audit, PostgreSQL 16 integration suite, migration replay and proxy smoke test passed</strong><span class="state ready">CI PASS</span></div>
-      <div class="activity"><time>Next</time><strong>Provision scheduler, event host and trusted engineering action adapters</strong><span class="state pending">NOT DEPLOYED</span></div>
+      <div class="activity"><time>Next</time><strong>Provision approved scheduler host, authenticated publishers and trusted engineering action adapters</strong><span class="state pending">NOT DEPLOYED</span></div>
     </section>
   </main>
   <section id="view-crm" class="panel" aria-labelledby="crm-heading">
@@ -141,7 +142,7 @@
   </section>
 
   <div class="notice"><strong>Governance notice:</strong> This is a development dashboard, not a live operational console. No customer records are connected or displayed; live sales totals, call volumes, and email activity are unavailable. All external integrations remain disabled or unconnected. No spending, outreach, production deployment, or payments are authorized.</div>
-  <footer><span>NEXORA COMMAND · Internal only · Zero-drift governance</span><span><a href="https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46277360094">Latest CI verification</a> · <a href="https://github.com/BobbyLXwxtx/nexora-revenue-">Source repository</a></span></footer>
+  <footer><span>NEXORA COMMAND · Internal only · Zero-drift governance</span><span><a href="https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46278648045">Latest CI verification</a> · <a href="https://github.com/BobbyLXwxtx/nexora-revenue-">Source repository</a></span></footer>
 </div>
 <script src="/dashboard.js" defer></script>
 </body>

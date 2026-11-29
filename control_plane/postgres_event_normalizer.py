@@ -136,7 +136,7 @@ class PostgresExternalEventNormalizer:
                 title, description = _REVIEW_TASKS[event_type]
                 receipt_id_text = str(receipt_id)
                 dedupe_key = hashlib.sha256(
-                    f"github-external-receipt:{receipt_id_text}".encode("utf-8")
+                    f"github-external-receipt:{receipt_id_text}".encode()
                 ).hexdigest()
                 work_item_id = str(
                     uuid5(NAMESPACE_URL, f"nexora:github-review-work:{receipt_id_text}")

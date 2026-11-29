@@ -258,7 +258,7 @@ class PostgresEngineeringObservationSource:
                 )
                 acquired = cursor.fetchone()[0]
                 if not acquired:
-                    return ()
+                    raise RuntimeError("engineering_cycle_runner_already_active")
                 self._locked = True
                 cursor.execute(
                     """

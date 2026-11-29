@@ -26,6 +26,23 @@ def create_app(environ: Mapping[str, str] | None = None):
     if missing:
         raise RuntimeError("missing_required_github_webhook_configuration")
 
+    auth_mode = settings["NEXORA_ENGINEERING_INGRESS_AUTH_MODE"].strip().lower()
+    if auth_mode == "password":
+        if not settings.get("NEXORA_ENGINEERING_INGRESS_DATABASE_URL", "").strip():
+            raise RuntimeError("engineering_ingress_database_url_not_configured")
+    elif auth_mode == "entra":
+        if not all(
+            settings.get(key, "").strip()
+            for key in (
+                "NEXORA_ENGINEERING_INGRESS_DATABASE_HOST",
+                "NEXORA_ENGINEERING_INGRESS_DATABASE_NAME",
+                "NEXORA_ENGINEERING_INGRESS_DATABASE_USER",
+            )
+        ):
+            raise RuntimeError("engineering_ingress_managed_identity_configuration_missing")
+    else:
+        raise RuntimeError("engineering_ingress_auth_mode_invalid")
+
     secret = settings["NEXORA_GITHUB_WEBHOOK_SECRET"]
     if len(secret.encode("utf-8")) < 32:
         raise RuntimeError("github_webhook_secret_must_be_at_least_32_bytes")

@@ -178,7 +178,7 @@ class OutlookDraftService:
         normalized_recipient = recipient.strip().lower()
         if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", normalized_recipient):
             raise ValueError("email_recipient_invalid")
-        if not purpose or not idempotency_key or len(idempotency_key) > 128:
+        if not purpose or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", idempotency_key):
             raise ValueError("email_draft_request_identity_invalid")
 
         template = self._templates.get_approved_template(

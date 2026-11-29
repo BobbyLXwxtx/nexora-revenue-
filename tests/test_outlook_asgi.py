@@ -62,6 +62,7 @@ def test_outlook_api_creates_only_a_draft() -> None:
     payload = {
         "recipient": "customer@example.test",
         "purpose": "requested_service_follow_up",
+        "lead_id": "00000000-0000-0000-0000-000000000001",
         "template_key": "service_follow_up",
         "template_version": "1.0.0",
         "variables": {"first_name": "Taylor"},

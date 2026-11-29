@@ -1,0 +1,66 @@
+# Autonomous engineering cycle operations
+
+## Intended cadence
+
+The continuous engineering process is intended to run every 15 minutes and on registered engineering events. The host invokes:
+
+```python
+from control_plane.continuous_cycle import ContinuousCycleRunner
+
+# Construct only with the approved event source, persistent decision ledger,
+# deduplicating work queue, and registered execution gateway.
+runner = ContinuousCycleRunner(
+    source=observation_source,
+    ledger=decision_ledger,
+    executor=approved_action_gateway,
+    max_observations=100,
+)
+cycle_result = runner.run_once(trigger_source="interval")
+```
+
+The runner is scheduler-neutral; this example is an integration contract, not a deployed service or a credential-bearing startup script.
+
+## Cycle sequence
+
+1. Collect a bounded batch of pending, version-pinned engineering observations.
+2. Evaluate each request against the deterministic decision authority engine.
+3. Append the complete decision snapshot and audit event.
+4. Append only safe, sourced implementation assumptions; assumptions never satisfy policy or release gates.
+5. Generate stable, deduplicated work items for missing evidence, consensus, executive advisory, human approval, validation, or reconciliation.
+6. Invoke an action executor only when the engine returns `execute_allowed=true`. The trusted executor must revalidate policy, workflow, identity, approval, budget, data and idempotency before dispatch; it must return verifiable completion evidence.
+7. Acknowledge an observation only after the decision and all required work/assumption records have been durably written.
+8. Append a cycle summary with counts and failure IDs. An incomplete observation remains pending for idempotent retry.
+
+## Scheduling and event delivery
+
+A production host should provide:
+- a durable interval schedule at 15 minutes;
+- event triggers for `engineering.story.created`, `engineering.story.approved`, `engineering.design.completed`, `engineering.implementation.started`, `engineering.pr.created`, `engineering.code.reviewed`, `engineering.test.completed`, `engineering.security.scanned`, `engineering.build.completed`, `engineering.deployment.started`, `engineering.deployment.completed`, `engineering.incident.opened`, and `engineering.incident.closed`;
+- a bounded queue with idempotent delivery and dead-letter/retry handling;
+- separate worker identities for observation, decision, task, review, and execution functions;
+- scheduler/worker health checks, dead-letter alerts and duplicate-delivery tests.
+
+The current NEXORA repository does not have a deployed scheduler, event bus, agent cluster, worker host, or action executor. Do not claim continuous operation until those services are provisioned, monitored, and independently tested.
+
+## Safe failure behavior
+
+- Missing source or evidence: create an evidence task; do not fabricate facts.
+- Version drift: suspend the affected item and enqueue revalidation.
+- Policy/security/compliance failure: stop and escalate; do not retry around the gate.
+- Human/legal/financial authority required: prepare the approval package; do not ask an AI agent to approve it.
+- Executor unavailable: create a handler-availability task; do not mark the action complete.
+- Timeout/ambiguous external result: reconcile before retry; never assume it failed or succeeded.
+- Ledger/audit unavailable: do not acknowledge the observation or execute an external action.
+
+## Operational acceptance criteria
+
+Before activating a scheduled runner, verify:
+- duplicate event delivery produces one stable work item;
+- failed writes leave observations pending;
+- decision, assumption, work-item and audit records persist atomically where required;
+- state transitions are finite and append-only;
+- service identity has only the decision-runtime role;
+- policy and artifact version drift blocks execution;
+- executor handlers are action-key allowlisted and idempotent;
+- no worker can access arbitrary SQL, production credentials or external network access outside approved adapters;
+- alerts and incident response are exercised.

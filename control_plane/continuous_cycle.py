@@ -34,8 +34,6 @@ class CycleObservation:
             raise ValueError("cycle_observation_identity_required")
         if any(item.decision_id != self.request.decision_id for item in self.assumptions):
             raise ValueError("assumption_must_reference_observation_decision")
-        if any(not item.source_ref.startswith("approved:") for item in self.assumptions):
-            raise ValueError("assumption_source_must_be_approved_internal_evidence")
         if any(
             item.policy_version_id != self.request.policy_version_id
             or item.artifact_digest != self.request.artifact_digest

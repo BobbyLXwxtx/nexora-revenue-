@@ -497,6 +497,9 @@ class PostgresDecisionLedger:
         with self._connection.transaction():
             with self._connection.cursor() as cursor:
                 cursor.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext('nexora:engineering-work-queue'), 0)"
+                )
+                cursor.execute(
                     """
                     SELECT wi.work_item_id, wi.work_type, wi.title, wi.description,
                            wi.source_ref, wi.decision_id, wi.policy_version_id,
@@ -513,7 +516,6 @@ class PostgresDecisionLedger:
                      WHERE COALESCE(latest.to_state, 'queued') = 'queued'
                      ORDER BY wi.priority_score DESC, wi.created_at ASC
                      LIMIT 1
-                     FOR UPDATE OF wi SKIP LOCKED
                     """
                 )
                 row = cursor.fetchone()

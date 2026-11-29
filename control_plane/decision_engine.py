@@ -395,6 +395,41 @@ class DecisionEngine:
         failed = sorted(name for name in required if name in gates and gates[name].status is GateStatus.FAIL)
         missing = sorted(name for name in required if name not in gates or gates[name].status is GateStatus.MISSING)
         reasons = list(active_penalties)
+        policy_score = (
+            100 if gates.get("policy") and gates["policy"].status is GateStatus.PASS else 0
+        )
+        if action in EXTERNAL_ACTIONS_BLOCKED:
+            reasons.append("current_nexora_scope_prohibits_outbound_customer_contact")
+            return self._result(
+                request, confidence_score, risk_score,
+                Recommendation.BLOCKED_BY_CURRENT_SCOPE, False, True, True,
+                approvals, len(votes), reasons, tuple(missing), priority, policy_score
+            )
+        if action in HUMAN_CONTROLLED_ACTIONS:
+            reasons.append("separate_human_authority_and_governed_workflow_required")
+            return self._result(
+                request, confidence_score, risk_score,
+                Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
+                approvals, len(votes), reasons, tuple(missing), priority, policy_score
+            )
+        if action in {
+            ActionType.SECURITY_CONFIGURATION,
+            ActionType.IDENTITY_CONFIGURATION,
+            ActionType.PRODUCTION_DEPLOYMENT,
+        } and missing:
+            reasons.append("independent_human_security_or_release_authority_required")
+            return self._result(
+                request, confidence_score, risk_score,
+                Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
+                approvals, len(votes), reasons, tuple(missing), priority, policy_score
+            )
+        if confidence_score < 70 or risk_score > 70:
+            reasons.append("human_approval_threshold_reached")
+            return self._result(
+                request, confidence_score, risk_score,
+                Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
+                approvals, len(votes), reasons, tuple(missing), priority, policy_score
+            )
         if failed:
             reasons.extend(f"gate_failed:{name}" for name in failed)
             recommendation = (
@@ -425,22 +460,6 @@ class DecisionEngine:
                 approvals, len(votes), reasons, missing, priority, 0
             )
 
-        if action in EXTERNAL_ACTIONS_BLOCKED:
-            reasons.append("current_nexora_scope_prohibits_outbound_customer_contact")
-            return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.BLOCKED_BY_CURRENT_SCOPE, False, True, True,
-                approvals, len(votes), reasons, (), priority, 100
-            )
-
-        if action in HUMAN_CONTROLLED_ACTIONS:
-            reasons.append("separate_human_authority_and_governed_workflow_required")
-            return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
-                approvals, len(votes), reasons, (), priority, 100
-            )
-
         if action is ActionType.PRODUCTION_DEPLOYMENT:
             if (
                 confidence_score < 95
@@ -454,7 +473,7 @@ class DecisionEngine:
                 return self._result(
                     request, confidence_score, risk_score,
                     Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
-                    approvals, len(votes), reasons, (), priority, 100
+                    approvals, len(votes), reasons, (), priority, policy_score
                 )
             reasons.append("authorized_release_may_proceed_under_canary_and_rollback_controls")
             return self._result(
@@ -573,7 +592,13 @@ class DecisionEngine:
                 request, confidence_score, risk_score, recommendation, allowed, True,
                 False, approvals, len(votes), reasons, (), priority, 100
             )
-        if confidence_score >= 95 and risk_score <= 20:
+        if action is ActionType.CODE_GENERATION and (
+            confidence_score < 90 or risk_score > 25
+        ):
+            recommendation = Recommendation.CONSENSUS_REVIEW
+            allowed = False
+            reasons.append("code_generation_threshold_requires_confidence_90_and_risk_25_or_lower")
+        elif confidence_score >= 95 and risk_score <= 20:
             recommendation = Recommendation.EXECUTE
             allowed = True
         elif confidence_score >= 90 and risk_score <= 35:

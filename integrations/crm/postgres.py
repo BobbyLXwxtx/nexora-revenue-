@@ -256,7 +256,7 @@ class PostgresCrmLeadIntake:
                 SELECT lead_id, status, owner_id, contact_permission_status,
                        version, created_at, last_verified_at
                   FROM crm_leads
-                 WHERE (%s IS NULL OR status = %s)
+                 WHERE (CAST(%s AS TEXT) IS NULL OR status = CAST(%s AS TEXT))
                  ORDER BY created_at DESC, lead_id
                  LIMIT %s OFFSET %s
                 """,

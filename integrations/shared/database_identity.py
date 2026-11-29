@@ -56,7 +56,7 @@ def verify_database_identity(connection: Any, *, expected_service_role: str) -> 
               FROM pg_roles AS login
              WHERE login.rolname = session_user
             """,
-            (sorted(SERVICE_ROLES),),
+            (sorted(SERVICE_ROLES), sorted(SERVICE_ROLES)),
         )
         row = cursor.fetchone()
 
@@ -72,6 +72,7 @@ def verify_database_identity(connection: Any, *, expected_service_role: str) -> 
         can_replicate,
         bypasses_rls,
         memberships,
+        usable_memberships,
     ) = row
     if (
         not login_role
@@ -84,6 +85,9 @@ def verify_database_identity(connection: Any, *, expected_service_role: str) -> 
         or bypasses_rls
     ):
         raise DatabaseIdentityError("database_login_role_is_privileged_or_impersonated")
-    if tuple(memberships or ()) != (expected_service_role,):
+    if (
+        tuple(memberships or ()) != (expected_service_role,)
+        or tuple(usable_memberships or ()) != (expected_service_role,)
+    ):
         raise DatabaseIdentityError("database_service_role_membership_mismatch")
     return DatabaseIdentity(login_role=login_role, service_role=expected_service_role)

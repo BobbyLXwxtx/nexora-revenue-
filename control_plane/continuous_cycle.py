@@ -179,8 +179,10 @@ class ContinuousCycleRunner:
                                 result,
                                 "execution_adapter",
                                 "Connect a registered, approval-rechecking action handler",
-                                ("The decision is eligible for execution but no trusted runtime adapter "
-                                    "is connected."),
+                                (
+                                    "The decision is eligible for execution but no trusted "
+                                    "runtime adapter is connected."
+                                ),
                             )
                         )
                         work_items_created += int(inserted)

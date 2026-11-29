@@ -61,7 +61,11 @@ class CRMASGI:
             content_types = [
                 value for key, value in raw_headers if key.lower() == b"content-type"
             ]
-            if len(content_types) != 1 or content_types[0].split(b";", 1)[0].strip().lower() != b"application/json":
+            if (
+                len(content_types) != 1
+                or content_types[0].split(b";", 1)[0].strip().lower()
+                != b"application/json"
+            ):
                 await self._respond(send, 415, {"error": "unsupported_media_type"})
                 return
             body = await self._read_body(receive)
@@ -90,7 +94,9 @@ class CRMASGI:
                         strict_parsing=False,
                         max_num_fields=8,
                     )
-                    if set(query) - {"status", "limit", "offset"} or any(\n                        len(values) != 1 for values in query.values()\n                    ):
+                    if set(query) - {"status", "limit", "offset"} or any(
+                        len(values) != 1 for values in query.values()
+                    ):
                         return 400, {"error": "query_parameter_not_allowed"}
                     status = query.get("status", [None])[0]
                     limit = self._parse_int(query.get("limit", ["50"])[0], 1, 100)

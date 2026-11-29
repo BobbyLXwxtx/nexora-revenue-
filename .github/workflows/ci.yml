@@ -73,6 +73,7 @@ jobs:
               Path("infrastructure/azure/parameters.dev.example.json").read_text(encoding="utf-8")
           )
           assert parameters["parameters"]["deployResources"]["value"] is False
+          assert parameters["parameters"]["createCycleJobIdentity"]["value"] is False
           assert parameters["parameters"]["enableCycleJob"]["value"] is False
           assert parameters["parameters"]["enableGithubWebhook"]["value"] is False
           assert set(parameters["parameters"]).issubset(template["parameters"])

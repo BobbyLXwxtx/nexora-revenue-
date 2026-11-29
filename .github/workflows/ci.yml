@@ -42,6 +42,10 @@ jobs:
         run: python -m control_plane.migrations
       - name: Apply least-privilege service role grants
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/roles/bootstrap_service_roles.sql
+      - name: Create isolated CI service login
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE nexora_crm_ci LOGIN PASSWORD 'ci-only-identity-test-password' NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT nexora_crm_api TO nexora_crm_ci"
       - name: Unit and database integration tests
         run: pytest
       - name: Verify migration replay is idempotent

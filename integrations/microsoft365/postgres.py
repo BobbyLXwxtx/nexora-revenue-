@@ -86,15 +86,26 @@ class PostgresEmailGovernanceRepository:
             )
             return bool(cursor.fetchone()[0])
 
-    def require_current_consent(self, *, recipient: str, purpose: str) -> str:
+    def require_current_consent(
+        self,
+        *,
+        recipient: str,
+        purpose: str,
+        lead_id: str,
+        actor_id: str,
+        manager_scope: bool,
+    ) -> str:
         recipient_hash = self._recipient_hash(recipient)
         with self._connection.cursor() as cursor:
             cursor.execute(
                 """
                 SELECT c.consent_id
                   FROM email_consent_records c
+                  JOIN crm_leads l ON l.lead_id = c.lead_id
                  WHERE c.recipient_email_hmac = %s
                    AND c.purpose = %s
+                   AND c.lead_id = %s
+                   AND (%s OR l.owner_id = %s)
                    AND c.granted_at <= now()
                    AND (c.expires_at IS NULL OR c.expires_at > now())
                    AND NOT EXISTS (
@@ -104,7 +115,7 @@ class PostgresEmailGovernanceRepository:
                  ORDER BY c.granted_at DESC
                  LIMIT 1
                 """,
-                (recipient_hash, purpose),
+                (recipient_hash, purpose, lead_id, manager_scope, actor_id),
             )
             row = cursor.fetchone()
         if row is None:
@@ -120,9 +131,11 @@ class PostgresEmailGovernanceRepository:
         recipient: str,
         consent_id: str,
         purpose: str,
+        lead_id: str,
+        manager_scope: bool,
         requested_by: str,
     ) -> DraftReservation:
-        if not all((idempotency_key, request_fingerprint, purpose, requested_by)):
+        if not all((idempotency_key, request_fingerprint, purpose, lead_id, requested_by)):
             raise ValueError("email_outbox_reservation_fields_required")
         recipient_hash = self._recipient_hash(recipient)
         encrypted_recipient = self._protector.protect(
@@ -138,18 +151,21 @@ class PostgresEmailGovernanceRepository:
                     """
                     SELECT c.consent_id
                       FROM email_consent_records c
+                      JOIN crm_leads l ON l.lead_id = c.lead_id
                      WHERE c.consent_id = %s
                        AND c.recipient_email_hmac = %s
                        AND c.purpose = %s
+                       AND c.lead_id = %s
+                       AND (%s OR l.owner_id = %s)
                        AND c.granted_at <= now()
                        AND (c.expires_at IS NULL OR c.expires_at > now())
                        AND NOT EXISTS (
                            SELECT 1 FROM email_consent_revocations r
                             WHERE r.consent_id = c.consent_id
                        )
-                     FOR SHARE OF c
+                     FOR SHARE OF c, l
                     """,
-                    (consent_id, recipient_hash, purpose),
+                    (consent_id, recipient_hash, purpose, lead_id, manager_scope, requested_by),
                 )
                 if cursor.fetchone() is None:
                     raise PermissionError("email_consent_evidence_missing_or_inactive")
@@ -192,8 +208,8 @@ class PostgresEmailGovernanceRepository:
                     INSERT INTO email_draft_outbox
                         (idempotency_key, request_fingerprint, template_id, template_version,
                          recipient_email_ciphertext, recipient_email_hmac, consent_id, purpose,
-                         requested_by, status)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending')
+                         lead_id, requested_by, status)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending')
                     ON CONFLICT (idempotency_key) DO NOTHING
                     RETURNING idempotency_key
                     """,
@@ -206,6 +222,7 @@ class PostgresEmailGovernanceRepository:
                         recipient_hash,
                         consent_id,
                         purpose,
+                        lead_id,
                         requested_by,
                     ),
                 )
@@ -234,6 +251,7 @@ class PostgresEmailGovernanceRepository:
                     payload={
                         "template_id": template.template_id,
                         "template_version": template.version,
+                        "lead_id": lead_id,
                         "status": "pending",
                     },
                 )

@@ -135,11 +135,11 @@ class PostgresCrmLeadIntake:
 
         canonical = (
             provider_event_id.encode()
-            + b"\\0"
+            + b"\0"
             + caller_e164.encode()
-            + b"\\0"
+            + b"\0"
             + dialed_number.encode()
-            + b"\\0"
+            + b"\0"
             + enquiry.encode()
         )
         fingerprint = self._fingerprinter.fingerprint(value=canonical)
@@ -399,7 +399,7 @@ class PostgresCrmLeadIntake:
 
     @staticmethod
     def _valid_phone(value: str) -> bool:
-        return bool(re.fullmatch(r"\\+[1-9]\\d{7,14}", value))
+        return bool(re.fullmatch(r"\+[1-9]\d{7,14}", value))
 
 
 class PostgresTwilioCallAudit:

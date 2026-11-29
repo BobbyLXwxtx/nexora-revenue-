@@ -21,7 +21,11 @@ def test_graph_client_creates_draft_without_sending() -> None:
         requests.append(request)
         return httpx.Response(
             201,
-            json={"id": "AAMK-synthetic-draft", "isDraft": True, "webLink": "https://outlook.test/draft"},
+            json={
+                "id": "AAMK-synthetic-draft",
+                "isDraft": True,
+                "webLink": "https://outlook.test/draft",
+            },
         )
 
     client = MicrosoftGraphDraftClient(

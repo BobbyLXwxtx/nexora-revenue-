@@ -29,6 +29,9 @@ param engineeringIngressDatabaseHost string = '__NOT_CONFIGURED__'
 @description('Database containing the append-only GitHub receipt schema.')
 param engineeringIngressDatabaseName string = '__NOT_CONFIGURED__'
 
+@description('CA bundle path inside the App Service runtime image.')
+param engineeringIngressDatabaseCaPath string = '/etc/ssl/certs/ca-certificates.crt'
+
 @description('Separate, explicit opt-in for the scheduled autonomous engineering cycle. Requires deployResources=true.')
 param enableCycleJob bool = false
 
@@ -222,7 +225,7 @@ resource apiWebhookKeyVaultRole 'Microsoft.Authorization/roleAssignments@2022-04
       'Microsoft.Authorization/roleDefinitions',
       '4633458b-17de-408a-b874-0445c86b69e6'
     )
-    principalId: apiApp.identity.principalId
+    principalId: apiApp!.identity.principalId
     principalType: 'ServicePrincipal'
   }
 }
@@ -241,8 +244,8 @@ resource cycleEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = if (d
     appLogsConfiguration: {
       destination: 'log-analytics'
       logAnalyticsConfiguration: {
-        customerId: workspace.properties.customerId
-        sharedKey: workspace.listKeys().primarySharedKey
+        customerId: workspace!.properties.customerId
+        sharedKey: workspace!.listKeys().primarySharedKey
       }
     }
     vnetConfiguration: {
@@ -330,7 +333,7 @@ resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enabl
             }
           ]
           resources: {
-            cpu: 0.25
+            cpu: json('0.25')
             memory: '0.5Gi'
           }
         }
@@ -347,18 +350,18 @@ resource cycleAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if 
       'Microsoft.Authorization/roleDefinitions',
       '7f951dda-4ed3-4680-a7ca-43fe172d538d'
     )
-    principalId: cycleJob.identity.principalId
+    principalId: cycleJob!.identity.principalId
     principalType: 'ServicePrincipal'
   }
 }
 
 output deploymentEnabled bool = deployResources
 output region string = location
-output appName string = deployResources ? apiApp.name : ''
-output keyVaultName string = deployResources ? keyVault.name : ''
-output appInsightsName string = deployResources ? appInsights.name : ''
-output logWorkspaceName string = deployResources ? workspace.name : ''
+output appName string = deployResources ? apiApp!.name : ''
+output keyVaultName string = deployResources ? keyVault!.name : ''
+output appInsightsName string = deployResources ? appInsights!.name : ''
+output logWorkspaceName string = deployResources ? workspace!.name : ''
 output githubWebhookEnabled bool = deployResources && enableGithubWebhook
 output autonomousCycleJobEnabled bool = deployResources && enableCycleJob
-output autonomousCycleJobName string = deployResources && enableCycleJob ? cycleJob.name : ''
+output autonomousCycleJobName string = deployResources && enableCycleJob ? cycleJob!.name : ''
 output autonomousCycleScheduleUtc string = deployResources && enableCycleJob ? '*/15 * * * *' : ''

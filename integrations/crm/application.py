@@ -45,6 +45,7 @@ def create_app(environ: Mapping[str, str] | None = None):
         "NEXORA_CRM_API_DATABASE_URL",
         "NEXORA_ENTRA_TENANT_ID",
         "NEXORA_ENTRA_CRM_API_CLIENT_ID",
+        "NEXORA_ENTRA_ALLOWED_CLIENT_IDS",
         "NEXORA_CRM_ENCRYPTION_KEY",
         "NEXORA_CRM_FINGERPRINT_KEY",
     )
@@ -67,7 +68,18 @@ def create_app(environ: Mapping[str, str] | None = None):
     dsn = settings["NEXORA_CRM_API_DATABASE_URL"]
     tenant_id = settings["NEXORA_ENTRA_TENANT_ID"]
     client_id = settings["NEXORA_ENTRA_CRM_API_CLIENT_ID"]
-    actor_resolver = EntraJWTActorResolver(tenant_id=tenant_id, client_id=client_id)
+    allowed_client_ids = frozenset(
+        value.strip()
+        for value in settings["NEXORA_ENTRA_ALLOWED_CLIENT_IDS"].split(",")
+        if value.strip()
+    )
+    if not allowed_client_ids:
+        raise RuntimeError("entra_allowed_client_ids_must_not_be_empty")
+    actor_resolver = EntraJWTActorResolver(
+        tenant_id=tenant_id,
+        client_id=client_id,
+        allowed_client_ids=allowed_client_ids,
+    )
 
     @contextmanager
     def service_scope() -> Iterator[CRMLeadService]:

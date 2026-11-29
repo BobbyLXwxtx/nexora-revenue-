@@ -51,8 +51,8 @@
   </nav>
   <main id="view-overview" class="grid panel active">
     <article class="card metric"><div class="label">Latest CI verification</div><div class="value">PASS</div><div class="note">Run #46272148690 · GitHub Actions</div></article>
-    <article class="card metric"><div class="label">PostgreSQL migrations</div><div class="value">16</div><div class="note">16 authored migrations; decision ledger validation pending in release branch CI</div></article>
-    <article class="card metric"><div class="label">Service security roles</div><div class="value">5</div><div class="note">5 service runtime roles; one separate unassigned approver group; CI pending</div></article>
+    <article class="card metric"><div class="label">PostgreSQL migrations</div><div class="value">16</div><div class="note">16 authored migrations; decision ledger migration applied and replay-tested in CI</div></article>
+    <article class="card metric"><div class="label">Service security roles</div><div class="value">5</div><div class="note">5 service runtime roles; separate unassigned approver group; privilege tests passed</div></article>
     <article class="card metric"><div class="label">Production resources</div><div class="value">0</div><div class="note">No Azure resources provisioned</div></article>
 
     <section class="card section">
@@ -92,8 +92,9 @@
       <div class="activity"><time>29 Nov 2026</time><strong>Twilio inbound ASGI integration verified</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Runtime service identity checks verified against an isolated PostgreSQL login</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Authenticated, role-scoped CRM metrics API and PostgreSQL aggregation integration verified</strong><span class="state ready">CI PASS</span></div>
-      <div class="activity"><time>29 Nov 2026</time><strong>Decision authority, confidence/risk routing and five-role consensus implemented</strong><span class="state pending">CI PENDING</span></div>
-      <div class="activity"><time>29 Nov 2026</time><strong>Persistent assumption, cycle and self-healing work-item ledger added</strong><span class="state pending">CI PENDING</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Decision authority, confidence/risk routing and five-role consensus implemented</strong><span class="state ready">CI PASS</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Persistent assumption, cycle and self-healing work-item ledger added</strong><span class="state ready">CI PASS</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Strict dependency audit, PostgreSQL 16 integration suite, migration replay and proxy smoke test passed</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>Next</time><strong>Provision scheduler, event host and trusted engineering action adapters</strong><span class="state pending">NOT DEPLOYED</span></div>
     </section>
   </main>
@@ -139,7 +140,7 @@
   </section>
 
   <div class="notice"><strong>Governance notice:</strong> This is a development dashboard, not a live operational console. No customer records are connected or displayed; live sales totals, call volumes, and email activity are unavailable. All external integrations remain disabled or unconnected. No spending, outreach, production deployment, or payments are authorized.</div>
-  <footer><span>NEXORA COMMAND · Internal only · Zero-drift governance</span><span><a href="https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46272148690">Latest CI verification</a> · <a href="https://github.com/BobbyLXwxtx/nexora-revenue-">Source repository</a></span></footer>
+  <footer><span>NEXORA COMMAND · Internal only · Zero-drift governance</span><span><a href="https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46276488936">Latest CI verification</a> · <a href="https://github.com/BobbyLXwxtx/nexora-revenue-">Source repository</a></span></footer>
 </div>
 <script src="/dashboard.js" defer></script>
 </body>

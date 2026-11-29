@@ -14,7 +14,7 @@ Twilio is NEXORA's selected provider for inbound voice. The implementation is in
 - `database/migrations/0008_crm_provenance_fields.sql`: record ownership and explicit unverified state.
 - `database/migrations/0009_crm_lead_lifecycle_guards.sql`: optimistic versioning, finite status transitions, protected source fields, and delete/truncate guards.
 
-The CRM stores caller number, dialed number, and speech transcript as AES-256-GCM ciphertext. A separate HMAC key fingerprints the request for duplicate detection without storing raw PII or a plain SHA hash. The key material must be supplied through a secret manager; no key is committed. The app refuses to start when enabled without its required database, Twilio, canonical URL, encryption, and fingerprint configuration.
+The CRM stores caller number, dialed number, and speech transcript as AES-256-GCM ciphertext. A separate HMAC key fingerprints the request for duplicate detection without storing raw PII or a plain SHA hash. The key material must be supplied through a secret manager; no key is committed. The app refuses to start when enabled without its dedicated `NEXORA_TWILIO_DATABASE_URL`, Twilio, canonical URL, encryption, and fingerprint configuration. This database identity must be restricted to inbound intake inserts and audit writes; it must not be shared with the CRM API or email runtime.
 
 Each unique Twilio CallSid creates one lead and one staff-review task. Replays with the same content return the same lead. Reuse of a CallSid with changed content is rejected. Contact permission remains `unknown`; receiving an inbound call is not treated as permission for later marketing contact. CRM creation and its audit event are committed transactionally.
 
@@ -32,7 +32,7 @@ If CRM persistence fails, the caller is not told that the enquiry was saved. The
 
 Required when `NEXORA_TWILIO_ENABLED=true`:
 
-- `NEXORA_DATABASE_URL`
+- `NEXORA_TWILIO_DATABASE_URL`
 - `NEXORA_TWILIO_AUTH_TOKEN` — Twilio auth token; secret
 - `NEXORA_TWILIO_VOICE_WEBHOOK_URL` — exact canonical HTTPS URL
 - `NEXORA_TWILIO_GATHER_WEBHOOK_URL` — exact canonical HTTPS URL

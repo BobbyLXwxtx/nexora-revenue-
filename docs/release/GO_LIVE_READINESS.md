@@ -21,7 +21,7 @@ The platform is **not production-ready** because no Azure subscription, Entra te
 
 | Gate | Current state | Evidence / required close-out |
 |---|---|---|
-| Source control and CI | PASS — development baseline | CI run #46276488936 passed on the release-readiness branch, including strict pip-audit, PostgreSQL 16 integration tests, migration replay, and containerized reverse-proxy smoke. Branch protection and required human reviewers still need owner configuration |
+| Source control and CI | PASS — development baseline | CI run #46277360094 passed on the release-readiness branch, including Ruff, strict pip-audit, npm audit and MSAL bundle build, PostgreSQL 16 integration tests, migration replay, runtime role checks, generated auth-config endpoint smoke and containerized reverse-proxy smoke. Branch protection and required human reviewers still need owner configuration |
 | Python and database tests | PASS — ephemeral CI only | PostgreSQL 16 migrations, replay, privilege and integration tests |
 | Local reverse proxy | PASS — container smoke test | Loopback-only Nginx + API stack; not internet-facing |
 | Governance and audit | PARTIAL | Immutable policies, approval/authority structures and hash-chained audit code exist; production authority issuance, owner separation and external immutable audit retention are not provisioned |

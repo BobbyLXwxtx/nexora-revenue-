@@ -20,6 +20,21 @@
     "enableCycleJob": {
       "value": false
     },
+    "enableGithubWebhook": {
+      "value": false
+    },
+    "githubWebhookSecretUri": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "engineeringIngressDatabaseHost": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "engineeringIngressDatabaseName": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "engineeringIngressDatabaseCaPath": {
+      "value": "/etc/ssl/certs/ca-certificates.crt"
+    },
     "cycleJobImage": {
       "value": "__NOT_CONFIGURED__"
     },
@@ -36,9 +51,6 @@
       "value": "__NOT_CONFIGURED__"
     },
     "cycleJobDatabaseName": {
-      "value": "__NOT_CONFIGURED__"
-    },
-    "cycleJobDatabaseUser": {
       "value": "__NOT_CONFIGURED__"
     },
     "cycleJobDatabaseCaPath": {

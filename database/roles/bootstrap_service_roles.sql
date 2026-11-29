@@ -109,4 +109,4 @@ REVOKE ALL ON policy_artifacts, policy_versions, approval_decisions,
 -- Service roles are not owners and cannot create schema objects or administer roles.
 REVOKE CREATE ON SCHEMA public FROM
     nexora_twilio_intake, nexora_crm_api,
-    nexora_email_draft_runtime, nexora_readonly_analyst;
+    nexora_email_draft_runtime, nexora_readonly_analyst, nexora_decision_runtime;

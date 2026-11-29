@@ -116,16 +116,18 @@ def test_decision_ledger_records_decision_assumption_and_hash_chained_audit() ->
 def test_decision_records_are_append_only_for_decision_runtime() -> None:
     request = _request()
     result = DecisionEngine().evaluate(request)
+    import psycopg
+
     with _decision_connection() as connection:
         ledger = PostgresDecisionLedger(connection)
         ledger.record_decision(request=request, result=result)
-        with connection.cursor() as cursor, pytest.raises(Exception):
+        with connection.cursor() as cursor, pytest.raises(psycopg.errors.InsufficientPrivilege):
             cursor.execute(
                 "UPDATE decision_evaluations SET recommendation = 'execute' WHERE decision_id = %s",
                 (request.decision_id,),
             )
         connection.rollback()
-        with connection.cursor() as cursor, pytest.raises(Exception):
+        with connection.cursor() as cursor, pytest.raises(psycopg.errors.InsufficientPrivilege):
             cursor.execute(
                 "DELETE FROM decision_evaluations WHERE decision_id = %s",
                 (request.decision_id,),

@@ -2,6 +2,9 @@
 
 from integrations.crm.postgres import (
     AesGcmFieldProtector,
+    CRMLeadDetail,
+    CRMLeadSummary,
+    CRMLeadVersionConflict,
     HmacRequestFingerprinter,
     PostgresCrmLeadIntake,
     PostgresTwilioCallAudit,
@@ -9,6 +12,9 @@ from integrations.crm.postgres import (
 
 __all__ = [
     "AesGcmFieldProtector",
+    "CRMLeadDetail",
+    "CRMLeadSummary",
+    "CRMLeadVersionConflict",
     "HmacRequestFingerprinter",
     "PostgresCrmLeadIntake",
     "PostgresTwilioCallAudit",

@@ -48,10 +48,16 @@ def verify_database_identity(connection: Any, *, expected_service_role: str) -> 
                    login.rolreplication,
                    login.rolbypassrls,
                    ARRAY(
-                       SELECT role_name
+                       SELECT service_role.role_name
                          FROM unnest(%s::text[]) AS service_role(role_name)
                         WHERE pg_has_role(session_user, service_role.role_name, 'MEMBER')
-                        ORDER BY role_name
+                        ORDER BY service_role.role_name
+                   ),
+                   ARRAY(
+                       SELECT service_role.role_name
+                         FROM unnest(%s::text[]) AS service_role(role_name)
+                        WHERE pg_has_role(session_user, service_role.role_name, 'USAGE')
+                        ORDER BY service_role.role_name
                    )
               FROM pg_roles AS login
              WHERE login.rolname = session_user

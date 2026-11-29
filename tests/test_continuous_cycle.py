@@ -130,7 +130,7 @@ def test_missing_gate_becomes_deduplicated_evidence_work_without_a_question() ->
     result = runner.run_once()
     assert result.status == "completed"
     assert result.decisions_recorded == 1
-    assert result.work_items_created == 1
+    assert result.work_items_ensured == 1
     assert len(ledger.items) == 1
     item = next(iter(ledger.items.values()))
     assert item["work_type"] == "evidence"
@@ -163,7 +163,7 @@ def test_safe_assumption_is_persisted_but_does_not_replace_policy_gates() -> Non
     result = ContinuousCycleRunner(source=source, ledger=ledger).run_once()
     assert result.assumptions_recorded == 1
     assert ledger.assumptions == [assumption]
-    assert result.work_items_created == 1
+    assert result.work_items_ensured == 1
     assert ledger.decisions[0][1].execute_allowed is False
 
 
@@ -177,7 +177,7 @@ def test_missing_execution_adapter_creates_work_instead_of_claiming_completion()
     source, ledger = FakeSource([observation]), FakeLedger()
     result = ContinuousCycleRunner(source=source, ledger=ledger).run_once()
     assert result.executions_completed == 0
-    assert result.work_items_created == 1
+    assert result.work_items_ensured == 1
     assert next(iter(ledger.items.values()))["work_type"] == "execution_adapter"
 
 
@@ -193,7 +193,7 @@ def test_ambiguous_execution_creates_reconciliation_work() -> None:
         source=source, ledger=ledger, executor=FailingExecutor()
     ).run_once()
     assert result.executions_completed == 0
-    assert result.work_items_created == 1
+    assert result.work_items_ensured == 1
     assert next(iter(ledger.items.values()))["work_type"] == "execution_reconciliation"
 
 

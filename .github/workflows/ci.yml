@@ -83,4 +83,6 @@ jobs:
           test "$healthy" = true
           curl --fail --silent http://127.0.0.1:8080/ | grep -q "Executive control dashboard"
           curl --fail --silent http://127.0.0.1:8080/dashboard.js | grep -q "refresh-metrics"
+          curl --fail --silent http://127.0.0.1:8080/auth-config.json > /tmp/nexora-auth-config.json
+          python -c "import json; config=json.load(open('/tmp/nexora-auth-config.json', encoding='utf-8')); assert config['enabled'] == 'false'; assert config['clientId'] == ''"
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/api/crm/metrics)" = "503"

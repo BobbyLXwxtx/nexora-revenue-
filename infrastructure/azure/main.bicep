@@ -32,7 +32,10 @@ param engineeringIngressDatabaseName string = '__NOT_CONFIGURED__'
 @description('CA bundle path inside the App Service runtime image.')
 param engineeringIngressDatabaseCaPath string = '/etc/ssl/certs/ca-certificates.crt'
 
-@description('Separate, explicit opt-in for the scheduled autonomous engineering cycle. Requires deployResources=true.')
+@description('Create the scheduled-cycle user-assigned identity without enabling the schedule, so its PostgreSQL principal can be provisioned first.')
+param createCycleJobIdentity bool = false
+
+@description('Separate, explicit opt-in for the scheduled autonomous engineering cycle. Requires deployResources=true and createCycleJobIdentity=true.')
 param enableCycleJob bool = false
 
 @description('Immutable ACR image reference for the scheduler. Use a digest-pinned image, never latest.')
@@ -64,6 +67,7 @@ var planName = '${namePrefix}-${environmentName}-plan'
 var appName = '${namePrefix}-${environmentName}-api-${suffix}'
 var containerAppsEnvironmentName = '${namePrefix}-${environmentName}-jobs-${suffix}'
 var cycleJobName = '${namePrefix}-${environmentName}-cycle-${suffix}'
+var cycleJobIdentityName = '${namePrefix}-${environmentName}-cycle-id-${suffix}'
 
 var commonTags = {
   application: 'NEXORA Revenue'
@@ -230,6 +234,12 @@ resource apiWebhookKeyVaultRole 'Microsoft.Authorization/roleAssignments@2022-04
   }
 }
 
+resource cycleJobIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = if (deployResources && (createCycleJobIdentity || enableCycleJob)) {
+  name: cycleJobIdentityName
+  location: location
+  tags: commonTags
+}
+
 resource cycleAcr 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
   name: cycleJobAcrName
 }
@@ -255,14 +265,17 @@ resource cycleEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = if (d
   }
 }
 
-resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enableCycleJob) {
+resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enableCycleJob && (createCycleJobIdentity || enableCycleJob)) {
   name: cycleJobName
   location: location
   tags: union(commonTags, {
     purpose: '15-minute-governed-engineering-cycle'
   })
   identity: {
-    type: 'SystemAssigned'
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${cycleJobIdentity.id}': {}
+    }
   }
   properties: {
     environmentId: cycleEnvironment.id
@@ -278,7 +291,7 @@ resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enabl
       registries: [
         {
           server: cycleJobAcrServer
-          identity: 'system'
+          identity: cycleJobIdentity.id
         }
       ]
     }
@@ -317,7 +330,11 @@ resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enabl
             }
             {
               name: 'NEXORA_DECISION_DATABASE_USER'
-              value: cycleJobName
+              value: cycleJobIdentityName
+            }
+            {
+              name: 'NEXORA_AZURE_MANAGED_IDENTITY_CLIENT_ID'
+              value: cycleJobIdentity.properties.clientId
             }
             {
               name: 'NEXORA_DECISION_DATABASE_SSLROOTCERT'
@@ -350,7 +367,7 @@ resource cycleAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if 
       'Microsoft.Authorization/roleDefinitions',
       '7f951dda-4ed3-4680-a7ca-43fe172d538d'
     )
-    principalId: cycleJob!.identity.principalId
+    principalId: cycleJobIdentity.properties.principalId
     principalType: 'ServicePrincipal'
   }
 }
@@ -362,6 +379,10 @@ output keyVaultName string = deployResources ? keyVault!.name : ''
 output appInsightsName string = deployResources ? appInsights!.name : ''
 output logWorkspaceName string = deployResources ? workspace!.name : ''
 output githubWebhookEnabled bool = deployResources && enableGithubWebhook
-output autonomousCycleJobEnabled bool = deployResources && enableCycleJob
-output autonomousCycleJobName string = deployResources && enableCycleJob ? cycleJob!.name : ''
-output autonomousCycleScheduleUtc string = deployResources && enableCycleJob ? '*/15 * * * *' : ''
+output apiManagedIdentityPrincipalId string = deployResources ? apiApp!.identity.principalId : ''
+output cycleJobIdentityName string = deployResources && (createCycleJobIdentity || enableCycleJob) ? cycleJobIdentity.name : ''
+output cycleJobIdentityClientId string = deployResources && (createCycleJobIdentity || enableCycleJob) ? cycleJobIdentity.properties.clientId : ''
+output cycleJobIdentityPrincipalId string = deployResources && (createCycleJobIdentity || enableCycleJob) ? cycleJobIdentity.properties.principalId : ''
+output autonomousCycleJobEnabled bool = deployResources && enableCycleJob && createCycleJobIdentity
+output autonomousCycleJobName string = deployResources && enableCycleJob && createCycleJobIdentity ? cycleJob!.name : ''
+output autonomousCycleScheduleUtc string = deployResources && enableCycleJob && createCycleJobIdentity ? '*/15 * * * *' : ''

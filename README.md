@@ -35,7 +35,7 @@ python -m control_plane.migrations
 pytest
 ```
 
-The unified ASGI entry point is `integrations.application:app`. CRM API and Twilio routes return HTTP 503 while their respective `NEXORA_CRM_API_ENABLED` and `NEXORA_TWILIO_ENABLED` flags are false. Outlook draft creation is available only through the disabled-by-default authenticated `POST /crm/email-drafts` route; there is no send route. Do not enable any integration until its activation gates are approved and all required secrets and database access are configured. When separately authorized for a local integration test, run:
+The executive development dashboard is `apps/dashboard/index.html` (static status only; not connected to live CRM data). The unified ASGI entry point is `integrations.application:app`. CRM API and Twilio routes return HTTP 503 while their respective `NEXORA_CRM_API_ENABLED` and `NEXORA_TWILIO_ENABLED` flags are false. Outlook draft creation is available only through the disabled-by-default authenticated `POST /crm/email-drafts` route; there is no send route. Do not enable any integration until its activation gates are approved and all required secrets and database access are configured. When separately authorized for a local integration test, run:
 
 ```powershell
 uvicorn integrations.application:app --host 127.0.0.1 --port 8000

@@ -50,9 +50,9 @@
     <button class="tab" type="button" data-view="governance" aria-selected="false">Governance</button>
   </nav>
   <main id="view-overview" class="grid panel active">
-    <article class="card metric"><div class="label">Latest CI verification</div><div class="value">PASS</div><div class="note">Run #46272148690 · GitHub Actions</div></article>
-    <article class="card metric"><div class="label">PostgreSQL migrations</div><div class="value">16</div><div class="note">16 authored migrations; decision ledger migration applied and replay-tested in CI</div></article>
-    <article class="card metric"><div class="label">Service security roles</div><div class="value">5</div><div class="note">5 service runtime roles; separate unassigned approver group; privilege tests passed</div></article>
+    <article class="card metric"><div class="label">Latest CI verification</div><div class="value">PASS</div><div class="note">Run #46282349862 · Bicep, DB, security and proxy CI passed</div></article>
+    <article class="card metric"><div class="label">PostgreSQL migrations</div><div class="value">18</div><div class="note">Governance, decision/event inbox and receipt-normalization migrations applied and replay-tested in CI</div></article>
+    <article class="card metric"><div class="label">Service security roles</div><div class="value">6</div><div class="note">6 isolated service roles; separate unassigned approver group; column-level policy access tested</div></article>
     <article class="card metric"><div class="label">Production resources</div><div class="value">0</div><div class="note">No Azure resources provisioned</div></article>
 
     <section class="card section">
@@ -62,7 +62,9 @@
       <div class="service"><div><strong>Microsoft 365 / Outlook</strong><small>Governed email drafts; no sending route implemented</small></div><span class="state pending">NOT CONNECTED</span></div>
       <div class="service"><div><strong>Identity / Entra ID</strong><small>MSAL authorization-code + PKCE browser client and server JWT validation implemented; tenant, SPA/API apps, scope and role assignments pending</small></div><span class="state pending">CODE READY · NOT CONFIGURED</span></div>
       <div class="service"><div><strong>Azure hosting</strong><small>Deployment-disabled infrastructure baseline; no cloud resources</small></div><span class="state pending">NOT PROVISIONED</span></div>
-      <div class="service"><div><strong>Decision authority & engineering swarm</strong><small>Weighted confidence/risk engine, five-role consensus, safe assumptions, append-only decision/event inbox, self-healing backlog, and one-shot 15-minute cycle CLI</small></div><span class="state ready">CODED · CI PASS</span></div>
+      <div class="service"><div><strong>Decision authority & engineering swarm</strong><small>Weighted confidence/risk engine, five-role consensus, safe assumptions, append-only decision/event inbox, policy-gated GitHub receipt normalization into review-only tasks, and one-shot cycle CLI</small></div><span class="state ready">CODED · CI PASS</span></div>
+      <div class="service"><div><strong>GitHub engineering events</strong><small>HMAC-SHA256 receipt ingress, repository/event allowlists, sanitized payload storage, signed-body replay protection, separate database identity; public edge and webhook remain disabled</small></div><span class="state pending">CODED · DISABLED</span></div>
+      <div class="service"><div><strong>Azure 15-minute cycle job</strong><small>Compiled Bicep job definition, staged user-assigned identity, private-network and PostgreSQL Entra integration requirements; no Azure resources provisioned</small></div><span class="state pending">TEMPLATE · NOT DEPLOYED</span></div>
       <div class="service"><div><strong>Payments</strong><small>Explicitly excluded from the product and repository scope</small></div><span class="state">EXCLUDED</span></div>
     </section>
 
@@ -82,6 +84,9 @@
       <div class="gate"><span class="dot green"></span><span>Terminal backlog states require a separate non-login engineering approver group, not granted to agents</span></div>
       <div class="gate"><span class="dot green"></span><span>Append-only decision, assumption, event inbox, cycle and work-item ledger migration tested; stable replay and role isolation passed</span></div>
       <div class="gate"><span class="dot green"></span><span>Durable PostgreSQL event inbox, one-runner lease and one-shot cycle CLI verified in CI</span></div>
+      <div class="gate"><span class="dot green"></span><span>GitHub webhook signature verification, minimal immutable receipts, replay protection and role isolation passed CI</span></div>
+      <div class="gate"><span class="dot green"></span><span>External receipts normalize only under the latest effective policy and become review-only tasks; no execution request is created</span></div>
+      <div class="gate"><span class="dot green"></span><span>Azure Bicep Container Apps Job and staged managed identity compile and validate in CI</span></div>
       <div class="gate"><span class="dot"></span><span>15-minute host scheduler, authenticated event publishers and approved agent/action worker host</span></div>
       <div class="gate"><span class="dot"></span><span>Authorized sandbox and operational readiness</span></div>
     </aside>
@@ -96,7 +101,9 @@
       <div class="activity"><time>29 Nov 2026</time><strong>Authenticated, role-scoped CRM metrics API and PostgreSQL aggregation integration verified</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Decision authority, confidence/risk routing and five-role consensus implemented</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Persistent decision, assumption, event inbox and self-healing work-item ledger verified</strong><span class="state ready">CI PASS</span></div>
-      <div class="activity"><time>29 Nov 2026</time><strong>Strict dependency audit, PostgreSQL 16 integration suite, migration replay and proxy smoke test passed</strong><span class="state ready">CI PASS</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Signed GitHub receipt ingress and policy-bound review-task normalizer implemented; no execution actions</strong><span class="state ready">CI PASS</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Azure 15-minute scheduled-job Bicep, staged UAMI and PostgreSQL Entra connection validated</strong><span class="state ready">BICEP PASS</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Latest CI: dependency audit, Bicep, 18 migrations, ACL tests, integration suite, replay and proxy smoke</strong><span class="state ready">RUN #46282349862</span></div>
       <div class="activity"><time>Next</time><strong>Provision approved scheduler host, authenticated publishers and trusted engineering action adapters</strong><span class="state pending">NOT DEPLOYED</span></div>
     </section>
   </main>
@@ -124,7 +131,7 @@
       <div class="gate-item"><strong>CRM</strong><br>Encrypted intake, scoped API, aggregate metrics and PostgreSQL tests.</div>
       <div class="gate-item"><strong>Telephony</strong><br>Twilio inbound-only signed webhook adapter; disabled until approved.</div>
       <div class="gate-item"><strong>Reverse proxy</strong><br>Nginx container, same-origin API route and loopback-only local bind.</div>
-      <div class="gate-item"><strong>CI</strong><br>Latest verified baseline: run #46272148690 (dashboard and reverse-proxy smoke test passed).</div>
+      <div class="gate-item"><strong>CI</strong><br>Latest verified release branch: run #46282349862. Bicep compilation, strict dependency audit, PostgreSQL migrations and privileges, event normalizer tests, replay and reverse-proxy smoke passed.</div>
       <div class="gate-item"><strong>Cloud</strong><br>Azure resources: none. Deployment not authorized or performed.</div>
     </div></div>
   </section>
@@ -142,7 +149,7 @@
   </section>
 
   <div class="notice"><strong>Governance notice:</strong> This is a development dashboard, not a live operational console. No customer records are connected or displayed; live sales totals, call volumes, and email activity are unavailable. All external integrations remain disabled or unconnected. No spending, outreach, production deployment, or payments are authorized.</div>
-  <footer><span>NEXORA COMMAND · Internal only · Zero-drift governance</span><span><a href="https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46278891690">Latest CI verification</a> · <a href="https://github.com/BobbyLXwxtx/nexora-revenue-">Source repository</a></span></footer>
+  <footer><span>NEXORA COMMAND · Internal only · Zero-drift governance</span><span><a href="https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46282349862">Latest CI verification</a> · <a href="https://github.com/BobbyLXwxtx/nexora-revenue-">Source repository</a></span></footer>
 </div>
 <script src="/dashboard.js" defer></script>
 </body>

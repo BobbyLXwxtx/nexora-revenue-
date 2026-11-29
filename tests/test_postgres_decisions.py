@@ -324,10 +324,23 @@ def test_backlog_is_prioritized_and_agent_claims_only_triage_state() -> None:
 
 def test_persistent_observation_inbox_deduplicates_claims_and_acknowledges_after_cycle() -> None:
     request = _request()
+    safe_assumption = AssumptionRecord.create(
+        decision_id=request.decision_id,
+        topic="test fixture naming",
+        scope="test_fixture",
+        reason="The test naming detail is not specified by the approved standard.",
+        decision="Use the existing synthetic CI naming convention.",
+        source_ref="approved:engineering-standard:test-fixtures:v1",
+        confidence_score=96,
+        policy_version_id=POLICY,
+        artifact_digest=DIGEST,
+        created_by="agent:requirements",
+    )
     observation = CycleObservation(
         observation_id=str(uuid4()),
         source_ref="engineering-event:github:story-queue-17",
         request=request,
+        assumptions=(safe_assumption,),
     )
     with _decision_connection() as connection:
         source = PostgresEngineeringObservationSource(connection)
@@ -359,6 +372,7 @@ def test_persistent_observation_inbox_deduplicates_claims_and_acknowledges_after
         ).run_once(trigger_source="event")
         assert result.observations_reviewed == 1
         assert result.decisions_recorded == 1
+        assert result.assumptions_recorded == 1
         assert result.status == "completed"
 
         with connection.cursor() as cursor:

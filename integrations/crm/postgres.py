@@ -244,7 +244,12 @@ class PostgresCrmLeadIntake:
                 return str(lead_id)
 
     def list_leads(
-        self, *, status: str | None = None, limit: int = 50, offset: int = 0
+        self,
+        *,
+        status: str | None = None,
+        owner_id: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
     ) -> tuple[CRMLeadSummary, ...]:
         if status is not None and status not in self._STATUS_TRANSITIONS:
             raise ValueError("crm_lead_status_invalid")
@@ -257,10 +262,11 @@ class PostgresCrmLeadIntake:
                        version, created_at, last_verified_at
                   FROM crm_leads
                  WHERE (CAST(%s AS TEXT) IS NULL OR status = CAST(%s AS TEXT))
+                   AND (CAST(%s AS TEXT) IS NULL OR owner_id = CAST(%s AS TEXT))
                  ORDER BY created_at DESC, lead_id
                  LIMIT %s OFFSET %s
                 """,
-                (status, status, limit, offset),
+                (status, status, owner_id, owner_id, limit, offset),
             )
             rows = cursor.fetchall()
         return tuple(self._summary(row) for row in rows)

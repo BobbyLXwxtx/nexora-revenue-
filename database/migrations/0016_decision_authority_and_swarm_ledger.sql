@@ -29,6 +29,10 @@ CREATE TABLE assumption_records (
     assumption_id UUID PRIMARY KEY,
     decision_id UUID NOT NULL REFERENCES decision_evaluations (decision_id),
     topic TEXT NOT NULL,
+    scope TEXT NOT NULL CHECK (
+        scope IN ('implementation_detail', 'ui_layout', 'test_fixture',
+                  'documentation_format', 'nonproduction_tooling')
+    ),
     reason TEXT NOT NULL,
     decision_text TEXT NOT NULL,
     source_ref TEXT NOT NULL,

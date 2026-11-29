@@ -147,7 +147,7 @@ def test_safe_assumption_is_persisted_but_does_not_replace_policy_gates() -> Non
         scope="ui_layout",
         reason="The approved design system leaves this layout detail open.",
         decision="Reuse the existing spacing token.",
-        source_ref="approved-standard:design-system:v1",
+        source_ref="approved:standard:design-system:v1",
         confidence_score=95,
         policy_version_id=POLICY,
         artifact_digest=DIGEST,
@@ -271,8 +271,12 @@ def test_oversized_observation_batch_fails_closed() -> None:
         CycleObservation(str(index), f"event:{index}", request)
         for index in range(2)
     ]
+    class OversizedSource(FakeSource):
+        def collect_due(self, *, limit):
+            return tuple(self.observations)
+
     runner = ContinuousCycleRunner(
-        source=FakeSource(observations),
+        source=OversizedSource(observations),
         ledger=FakeLedger(),
         max_observations=1,
     )

@@ -39,6 +39,7 @@ services:
       api:
         condition: service_healthy
     environment:
+      NGINX_ENVSUBST_OUTPUT_DIR: /tmp
       NEXORA_DASHBOARD_AUTH_ENABLED: ${NEXORA_DASHBOARD_AUTH_ENABLED:-false}
       NEXORA_ENTRA_BROWSER_CLIENT_ID: ${NEXORA_ENTRA_BROWSER_CLIENT_ID:-}
       NEXORA_ENTRA_TENANT_ID: ${NEXORA_ENTRA_TENANT_ID:-}

@@ -1,6 +1,5 @@
 """Fail-closed verification of the PostgreSQL login identity used by each service."""
 
-from dataclasses import dataclass
 from typing import Any
 
 
@@ -14,10 +13,14 @@ SERVICE_ROLES = frozenset(
 )
 
 
-@dataclass(frozen=True, slots=True)
 class DatabaseIdentity:
-    login_role: str
-    service_role: str
+    """Verified PostgreSQL login and its single assigned service role."""
+
+    __slots__ = ("login_role", "service_role")
+
+    def __init__(self, *, login_role: str, service_role: str) -> None:
+        self.login_role = login_role
+        self.service_role = service_role
 
 
 class DatabaseIdentityError(PermissionError):

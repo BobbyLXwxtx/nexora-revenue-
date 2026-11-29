@@ -13,7 +13,7 @@ Payments: excluded
 
 ## Executive summary
 
-The repository has a tested software foundation, CRM and integration adapters, immutable-governance controls, an interactive dashboard, and a local Nginx reverse-proxy container stack. The release branch adds deterministic decision scoring, safe assumptions, replay-safe PostgreSQL ledgers and a scheduler-neutral cycle coordinator. These latest additions are not yet CI-verified; the last verified main-branch proxy baseline remains separate from the release branch.
+The repository has a tested software foundation, CRM and integration adapters, immutable-governance controls, an interactive dashboard, and a local Nginx reverse-proxy container stack. The release branch adds deterministic decision scoring, safe assumptions, replay-safe PostgreSQL ledgers and a scheduler-neutral cycle coordinator. CI run #46276488936 now verifies the release branch decision engine, append-only ledger, privileged role separation, regression tests, migration replay, dependency audit and local proxy containers. This is still disposable CI, not a live host or 24/7 runtime.
 
 The platform is **not production-ready** because no Azure subscription, Entra tenant, operational database, approved identity assignments, production secret store, public TLS endpoint, persistent event source, scheduler or runtime worker pool exist. The dashboard has no browser sign-in flow yet. Privacy/legal review, backup/restore evidence, penetration testing, production monitoring, and a signed release approval are outstanding.
 
@@ -21,7 +21,7 @@ The platform is **not production-ready** because no Azure subscription, Entra te
 
 | Gate | Current state | Evidence / required close-out |
 |---|---|---|
-| Source control and CI | PASS — development baseline | CI run linked from repository Actions; branch protection and required human reviewers still need owner configuration |
+| Source control and CI | PASS — development baseline | CI run #46276488936 passed on the release-readiness branch, including strict pip-audit, PostgreSQL 16 integration tests, migration replay, and containerized reverse-proxy smoke. Branch protection and required human reviewers still need owner configuration |
 | Python and database tests | PASS — ephemeral CI only | PostgreSQL 16 migrations, replay, privilege and integration tests |
 | Local reverse proxy | PASS — container smoke test | Loopback-only Nginx + API stack; not internet-facing |
 | Governance and audit | PARTIAL | Immutable policies, approval/authority structures and hash-chained audit code exist; production authority issuance, owner separation and external immutable audit retention are not provisioned |

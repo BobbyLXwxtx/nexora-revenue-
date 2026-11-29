@@ -14,16 +14,44 @@ param environmentName string = 'dev'
 @maxLength(12)
 param namePrefix string = 'nexora'
 
-@description('App Service SKU. No resources are created while deployResources is false.')
+@description('App Service SKU. This existing API baseline is not enabled by default.')
 param appServiceSkuName string = 'B1'
 
-@description('Unique suffix for globally unique resource names.')
+@description('Separate, explicit opt-in for the scheduled autonomous engineering cycle. Requires deployResources=true.')
+param enableCycleJob bool = false
+
+@description('Immutable ACR image reference for the scheduler. Use a digest-pinned image, never latest.')
+param cycleJobImage string = '__NOT_CONFIGURED__'
+
+@description('Existing Azure Container Registry name and login server.')
+param cycleJobAcrName string = '__NOT_CONFIGURED__'
+param cycleJobAcrServer string = '__NOT_CONFIGURED__'
+
+@description('Existing dedicated infrastructure subnet ID delegated to Microsoft.App/environments. A private VNet is mandatory for the hosted cycle job.')
+param cycleJobInfrastructureSubnetId string = '__NOT_CONFIGURED__'
+
+@description('Private Azure Database for PostgreSQL Flexible Server FQDN, configured for Entra authentication.')
+param cycleJobDatabaseHost string = '__NOT_CONFIGURED__'
+
+@description('Database name containing the NEXORA control-plane schema.')
+param cycleJobDatabaseName string = '__NOT_CONFIGURED__'
+
+@description('PostgreSQL login role mapped by the DBA to this scheduled job managed identity.')
+param cycleJobDatabaseUser string = '__NOT_CONFIGURED__'
+
+@description('CA bundle path inside the runtime image. TLS mode is verify-full.')
+param cycleJobDatabaseCaPath string = '/etc/ssl/certs/ca-certificates.crt'
+
+// This template deliberately requires a pre-existing private network, registry, image,
+// and DBA-created Entra database principal before the scheduled job can be enabled.
 var suffix = uniqueString(subscription().id, resourceGroup().id, environmentName)
 var workspaceName = '${namePrefix}-${environmentName}-logs-${suffix}'
 var insightsName = '${namePrefix}-${environmentName}-appi-${suffix}'
 var vaultName = '${namePrefix}-${environmentName}-kv-${suffix}'
 var planName = '${namePrefix}-${environmentName}-plan'
 var appName = '${namePrefix}-${environmentName}-api-${suffix}'
+var containerAppsEnvironmentName = '${namePrefix}-${environmentName}-jobs-${suffix}'
+var cycleJobName = '${namePrefix}-${environmentName}-cycle-${suffix}'
 
 var commonTags = {
   application: 'NEXORA Revenue'
@@ -141,9 +169,137 @@ resource apiApp 'Microsoft.Web/sites@2023-12-01' = if (deployResources) {
   }
 }
 
+resource cycleAcr 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = if (deployResources && enableCycleJob) {
+  name: cycleJobAcrName
+}
+
+resource cycleEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = if (deployResources && enableCycleJob) {
+  name: containerAppsEnvironmentName
+  location: location
+  tags: union(commonTags, {
+    purpose: 'scheduled-engineering-cycle'
+  })
+  properties: {
+    appLogsConfiguration: {
+      destination: 'log-analytics'
+      logAnalyticsConfiguration: {
+        customerId: workspace.properties.customerId
+        sharedKey: workspace.listKeys().primarySharedKey
+      }
+    }
+    vnetConfiguration: {
+      infrastructureSubnetId: cycleJobInfrastructureSubnetId
+      internal: true
+    }
+  }
+}
+
+resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enableCycleJob) {
+  name: cycleJobName
+  location: location
+  tags: union(commonTags, {
+    purpose: '15-minute-governed-engineering-cycle'
+  })
+  identity: {
+    type: 'SystemAssigned'
+  }
+  properties: {
+    environmentId: cycleEnvironment.id
+    configuration: {
+      triggerType: 'Schedule'
+      replicaTimeout: 900
+      replicaRetryLimit: 0
+      scheduleTriggerConfig: {
+        cronExpression: '*/15 * * * *'
+        parallelism: 1
+        replicaCompletionCount: 1
+      }
+      registries: [
+        {
+          server: cycleJobAcrServer
+          identity: 'system'
+        }
+      ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'nexora-engineering-cycle'
+          image: cycleJobImage
+          command: [
+            'python'
+          ]
+          args: [
+            '-m'
+            'control_plane.continuous_cycle_cli'
+          ]
+          env: [
+            {
+              name: 'NEXORA_ENV'
+              value: environmentName
+            }
+            {
+              name: 'NEXORA_DECISION_AUTH_MODE'
+              value: 'entra'
+            }
+            {
+              name: 'NEXORA_DECISION_DATABASE_HOST'
+              value: cycleJobDatabaseHost
+            }
+            {
+              name: 'NEXORA_DECISION_DATABASE_PORT'
+              value: '5432'
+            }
+            {
+              name: 'NEXORA_DECISION_DATABASE_NAME'
+              value: cycleJobDatabaseName
+            }
+            {
+              name: 'NEXORA_DECISION_DATABASE_USER'
+              value: cycleJobDatabaseUser
+            }
+            {
+              name: 'NEXORA_DECISION_DATABASE_SSLROOTCERT'
+              value: cycleJobDatabaseCaPath
+            }
+            {
+              name: 'NEXORA_CYCLE_MAX_OBSERVATIONS'
+              value: '100'
+            }
+            {
+              name: 'NEXORA_CYCLE_TRIGGER_SOURCE'
+              value: 'interval'
+            }
+          ]
+          resources: {
+            cpu: 0.25
+            memory: '0.5Gi'
+          }
+        }
+      ]
+    }
+  }
+}
+
+resource cycleAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployResources && enableCycleJob) {
+  name: guid(cycleAcr.id, cycleJob.id, 'AcrPull')
+  scope: cycleAcr
+  properties: {
+    roleDefinitionId: subscriptionResourceId(
+      'Microsoft.Authorization/roleDefinitions',
+      '7f951dda-4ed3-4680-a7ca-43fe172d538d'
+    )
+    principalId: cycleJob.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
 output deploymentEnabled bool = deployResources
 output region string = location
 output appName string = deployResources ? apiApp.name : ''
 output keyVaultName string = deployResources ? keyVault.name : ''
 output appInsightsName string = deployResources ? appInsights.name : ''
 output logWorkspaceName string = deployResources ? workspace.name : ''
+output autonomousCycleJobEnabled bool = deployResources && enableCycleJob
+output autonomousCycleJobName string = deployResources && enableCycleJob ? cycleJob.name : ''
+output autonomousCycleScheduleUtc string = deployResources && enableCycleJob ? '*/15 * * * *' : ''

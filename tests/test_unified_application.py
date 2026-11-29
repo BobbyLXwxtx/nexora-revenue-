@@ -30,4 +30,5 @@ def test_unified_app_keeps_crm_and_twilio_disabled_by_default() -> None:
     assert run(app, "/crm/metrics")[0]["status"] == 503
     assert run(app, "/crm/email-drafts")[0]["status"] == 503
     assert run(app, "/webhooks/twilio/voice")[0]["status"] == 503
+    assert run(app, "/healthz")[0]["status"] == 200
     assert run(app, "/unregistered")[0]["status"] == 404

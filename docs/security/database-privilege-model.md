@@ -22,7 +22,8 @@ superusers, replication roles, or anyone able to disable triggers.
 | `nexora_crm_api` | No | Scoped CRM lead reads and approved status/owner updates; no consent or source-field mutation |
 | `nexora_twilio_intake` | No | Insert inbound leads, staff-review tasks, call events, and required audit events; no outbound actions |
 | `nexora_email_draft_runtime` | No | Read active approved templates/consent/suppression and transition draft outbox; no consent/template administration |
-| `nexora_decision_runtime` | No | Append/read decision evaluations, safe assumptions, cycle summaries and engineering work items; no CRM or policy mutation |
+| `nexora_decision_runtime` | No | Append/read decision evaluations, safe assumptions, cycle summaries and engineering work items; no CRM or policy mutation; cannot finalize backlog items |
+| `nexora_engineering_approver` | No | Reserved, unassigned group for independent terminal backlog decisions; no login, membership or table/schema grants are provisioned |
 | `nexora_consent_admin` | No | Insert consent evidence, revocations, and suppression records through governed compliance workflows |
 | `nexora_template_registry` | No | Insert approved immutable email templates only after policy activation and separate approval |
 

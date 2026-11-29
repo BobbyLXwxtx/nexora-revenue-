@@ -100,7 +100,10 @@ class PostgresMockExecutionGateway:
                 row = cursor.fetchone()
                 if row is None:
                     raise RuntimeError("execution_request_persistence_failed")
-                (\n                    stored_id, stored_action, stored_actor, stored_workflow,\n                    stored_approval, stored_payload, status,\n                ) = row
+                (
+                    stored_id, stored_action, stored_actor, stored_workflow,
+                    stored_approval, stored_payload, status,
+                ) = row
                 stored_body = {
                     "action_key": stored_action,
                     "requested_by": stored_actor,

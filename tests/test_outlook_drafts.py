@@ -31,10 +31,14 @@ def template() -> ApprovedEmailTemplate:
         checksum_sha256="",
     )
     return ApprovedEmailTemplate(
-        **{
-            **item.__dict__,
-            "checksum_sha256": item.calculate_checksum(),
-        }
+        template_id=item.template_id,
+        template_key=item.template_key,
+        version=item.version,
+        status=item.status,
+        subject_template=item.subject_template,
+        body_template=item.body_template,
+        allowed_variables=item.allowed_variables,
+        checksum_sha256=item.calculate_checksum(),
     )
 
 

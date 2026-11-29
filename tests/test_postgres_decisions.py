@@ -87,6 +87,7 @@ def test_decision_ledger_records_decision_assumption_and_hash_chained_audit() ->
         assumption = AssumptionRecord.create(
             decision_id=request.decision_id,
             topic="local-dashboard-chart-library",
+            scope="nonproduction_tooling",
             reason="No charting package is approved in the dependency baseline",
             decision="Use native HTML and CSS for the internal status view",
             source_ref="docs/architecture/ADR-0001-modular-monolith.md",

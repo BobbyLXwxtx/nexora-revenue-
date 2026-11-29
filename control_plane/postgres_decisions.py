@@ -204,7 +204,7 @@ class PostgresDecisionLedger:
         status: str,
         observations_reviewed: int,
         decisions_recorded: int,
-        work_items_created: int,
+        work_items_ensured: int,
         summary: dict[str, Any],
         actor_id: str = "system:autonomous-cycle",
     ) -> None:
@@ -214,7 +214,7 @@ class PostgresDecisionLedger:
             raise ValueError("cycle_timestamps_must_be_timezone_aware")
         if completed_at < started_at:
             raise ValueError("cycle_completion_precedes_start")
-        counts = (observations_reviewed, decisions_recorded, work_items_created)
+        counts = (observations_reviewed, decisions_recorded, work_items_ensured)
         if any(
             isinstance(value, bool) or not isinstance(value, int) or value < 0
             for value in counts
@@ -233,7 +233,7 @@ class PostgresDecisionLedger:
             status,
             observations_reviewed,
             decisions_recorded,
-            work_items_created,
+            work_items_ensured,
             normalized_summary,
         )
         with self._connection.transaction():
@@ -244,7 +244,7 @@ class PostgresDecisionLedger:
                     INSERT INTO autonomous_cycle_runs
                         (cycle_id, trigger_source, policy_version_id, started_at,
                          completed_at, status, observations_reviewed, decisions_recorded,
-                         work_items_created, summary)
+                         work_items_ensured, summary)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (cycle_id) DO NOTHING
                     RETURNING cycle_id
@@ -258,7 +258,7 @@ class PostgresDecisionLedger:
                         status,
                         observations_reviewed,
                         decisions_recorded,
-                        work_items_created,
+                        work_items_ensured,
                         Jsonb(normalized_summary),
                     ),
                 )
@@ -267,7 +267,7 @@ class PostgresDecisionLedger:
                     cursor.execute(
                         """
                         SELECT trigger_source, policy_version_id, status,
-                               observations_reviewed, decisions_recorded, work_items_created,
+                               observations_reviewed, decisions_recorded, work_items_ensured,
                                summary
                           FROM autonomous_cycle_runs
                          WHERE cycle_id = %s
@@ -289,7 +289,7 @@ class PostgresDecisionLedger:
                         "status": status,
                         "observations_reviewed": observations_reviewed,
                         "decisions_recorded": decisions_recorded,
-                        "work_items_created": work_items_created,
+                        "work_items_ensured": work_items_ensured,
                         "policy_version_id": policy_version_id,
                     },
                 )

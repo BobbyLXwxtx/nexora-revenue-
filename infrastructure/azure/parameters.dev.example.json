@@ -17,6 +17,9 @@
     "appServiceSkuName": {
       "value": "B1"
     },
+    "createCycleJobIdentity": {
+      "value": false
+    },
     "enableCycleJob": {
       "value": false
     },

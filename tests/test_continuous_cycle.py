@@ -108,8 +108,9 @@ class FakeLedger:
 
 
 class FailingExecutor:
-    def execute(self, *, request, result):
+    def execute(self, *, request, result, idempotency_key):
         assert result.execute_allowed is True
+        assert len(idempotency_key) == 64
         return ActionExecutionResult(
             completed=False,
             evidence_ref="",

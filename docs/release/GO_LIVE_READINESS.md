@@ -13,9 +13,9 @@ Payments: excluded
 
 ## Executive summary
 
-The repository has a tested software foundation, CRM and integration adapters, immutable-governance controls, an interactive dashboard, and a local Nginx reverse-proxy container stack. The current CI workflow verifies migrations, database privilege tests, unit/integration tests, and a containerized proxy smoke test.
+The repository has a tested software foundation, CRM and integration adapters, immutable-governance controls, an interactive dashboard, and a local Nginx reverse-proxy container stack. The release branch adds deterministic decision scoring, safe assumptions, replay-safe PostgreSQL ledgers and a scheduler-neutral cycle coordinator. These latest additions are not yet CI-verified; the last verified main-branch proxy baseline remains separate from the release branch.
 
-The platform is **not production-ready** because no Azure subscription, Entra tenant, operational database, approved identity assignments, production secret store, public TLS endpoint, or operational integrations exist. The dashboard has no browser sign-in flow yet. Privacy/legal review, backup/restore evidence, penetration testing, production monitoring, and a signed release approval are outstanding.
+The platform is **not production-ready** because no Azure subscription, Entra tenant, operational database, approved identity assignments, production secret store, public TLS endpoint, persistent event source, scheduler or runtime worker pool exist. The dashboard has no browser sign-in flow yet. Privacy/legal review, backup/restore evidence, penetration testing, production monitoring, and a signed release approval are outstanding.
 
 ## Readiness register
 
@@ -24,7 +24,11 @@ The platform is **not production-ready** because no Azure subscription, Entra te
 | Source control and CI | PASS — development baseline | CI run linked from repository Actions; branch protection and required human reviewers still need owner configuration |
 | Python and database tests | PASS — ephemeral CI only | PostgreSQL 16 migrations, replay, privilege and integration tests |
 | Local reverse proxy | PASS — container smoke test | Loopback-only Nginx + API stack; not internet-facing |
-| Governance and audit | PARTIAL | Code and tests exist; production ownership separation, authority issuance and external immutable audit retention are not provisioned |
+| Governance and audit | PARTIAL | Immutable policies, approval/authority structures and hash-chained audit code exist; production authority issuance, owner separation and external immutable audit retention are not provisioned |
+| Decision authority | PARTIAL — release branch | Deterministic confidence/risk engine, action thresholds, distinct five-role consensus, safe assumptions and append-only decision ledger authored; CI and independent identity attestation pending |
+| Engineering backlog controls | PARTIAL — release branch | Finite work-item states and replay-safe persistence authored; decision runtime cannot make final approved/merged/completed transitions; approver role is non-login, unassigned and not usable |
+| Continuous operation | BLOCKED | Scheduler-neutral 15-minute runner is implemented as an invocation contract; no durable event source, scheduler, worker cluster, event bus or trusted execution adapters are deployed |
+| Autonomous agent workforce | BLOCKED | Agent role architecture is documented; no persistent 50+ agent runtime or department worker pool is running |
 | Browser authentication | BLOCKED | Implement and test Entra authorization-code + PKCE client, redirect URIs, logout, token audience/scopes, role assignments and session behavior |
 | Production CRM database | BLOCKED | Provision only after approval; apply migrations; DBA-owned schema; distinct service principals; validate actual grants and restore |
 | Key management | BLOCKED | Generate unique production encryption/fingerprint keys, store in Key Vault, document versioned rotation and recovery |
@@ -68,4 +72,4 @@ For each release, retain the commit SHA, CI run, migration checksums, image dige
 
 ## Decision
 
-**Current decision: HOLD — development/release-candidate preparation only.** No resource provisioning, live integrations, customer data migration, external outreach, or production deployment is approved by this document.
+**Current decision: HOLD — development/release-candidate preparation only.** The decision engine and 15-minute cycle code are not evidence of a running 24/7 agent swarm. No resource provisioning, live integrations, customer data migration, external outreach, or production deployment is approved by this document.

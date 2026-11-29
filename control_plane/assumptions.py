@@ -47,6 +47,8 @@ class AssumptionRecord:
         )
         if not all(required):
             raise ValueError("assumption_provenance_fields_required")
+        if not self.source_ref.startswith("approved:") or len(self.source_ref) > 512:
+            raise ValueError("assumption_source_must_be_approved_internal_evidence")
         if self.scope not in SAFE_ASSUMPTION_SCOPES:
             raise ValueError("assumption_scope_cannot_override_governance")
         if (

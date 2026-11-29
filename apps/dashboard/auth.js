@@ -16,6 +16,19 @@ function safeLocalRedirect(value, name) {
   if (parsed.origin !== window.location.origin) {
     throw new Error(name + "_must_be_same_origin");
   }
+  const loopback =
+    parsed.hostname === "localhost" ||
+    parsed.hostname === "127.0.0.1" ||
+    parsed.hostname === "[::1]";
+  if (
+    parsed.protocol !== "https:" &&
+    !(parsed.protocol === "http:" && loopback)
+  ) {
+    throw new Error(name + "_must_use_https_outside_loopback");
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error(name + "_must_not_contain_credentials_query_or_fragment");
+  }
   return parsed.href;
 }
 

@@ -52,12 +52,15 @@ jobs:
         run: python -m control_plane.migrations
       - name: Smoke-test local dashboard reverse proxy
         run: |
-          trap 'docker compose -f compose.proxy.yaml down' EXIT
+          trap 'status=$?; if [ "$status" -ne 0 ]; then docker compose -f compose.proxy.yaml logs --no-color; fi; docker compose -f compose.proxy.yaml down; exit "$status"' EXIT
           docker compose -f compose.proxy.yaml up -d --build
+          docker compose -f compose.proxy.yaml ps
+          healthy=false
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:8080/healthz >/dev/null; then break; fi
+            if curl --fail --silent http://127.0.0.1:8080/healthz >/dev/null; then healthy=true; break; fi
             sleep 2
           done
+          test "$healthy" = true
           curl --fail --silent http://127.0.0.1:8080/ | grep -q "Executive control dashboard"
           curl --fail --silent http://127.0.0.1:8080/dashboard.js | grep -q "refresh-metrics"
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/api/crm/metrics)" = "503"

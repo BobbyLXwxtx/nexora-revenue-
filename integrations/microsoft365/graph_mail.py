@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Any, Protocol
 from urllib.parse import quote
 
@@ -54,8 +55,10 @@ class MicrosoftGraphDraftClient:
         body_text: str,
         idempotency_key: str,
     ) -> GraphDraft:
-        if not all((mailbox_user_id, recipient, subject, body_text, idempotency_key)):
+        if not all((mailbox_user_id, recipient, subject, body_text)):
             raise ValueError("graph_draft_fields_required")
+        if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", idempotency_key):
+            raise ValueError("graph_draft_idempotency_key_invalid")
         token = self._tokens.get_access_token()
         if not token:
             raise GraphMailError("microsoft_graph_access_token_missing")

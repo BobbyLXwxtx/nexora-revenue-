@@ -1,7 +1,5 @@
 -- NEXORA control-plane baseline schema.
 -- Apply only to a disposable/local development database until reviewed.
-BEGIN;
-
 CREATE TABLE policy_artifacts (
     artifact_id UUID PRIMARY KEY,
     artifact_type TEXT NOT NULL,
@@ -123,4 +121,3 @@ CREATE TRIGGER audit_events_no_update
 BEFORE UPDATE OR DELETE ON audit_events
 FOR EACH ROW EXECUTE FUNCTION reject_audit_mutation();
 
-COMMIT;

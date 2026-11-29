@@ -6,11 +6,9 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
-from typing import Any
 
 from integrations.engineering.github_webhooks import (
     GitHubWebhookVerifier,
-    PostgresGitHubReceiptRepository,
     ReceiptConflict,
     WebhookRejected,
     parse_signed_github_event,

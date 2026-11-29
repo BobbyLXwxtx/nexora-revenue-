@@ -39,7 +39,7 @@ def test_graph_client_creates_draft_without_sending() -> None:
     assert result.web_link == "https://outlook.test/draft"
     request = requests[0]
     assert request.method == "POST"
-    assert request.url.path.endswith("/users/mailbox%40example.test/messages")
+    assert request.url.path.endswith("/users/mailbox@example.test/messages")
     assert request.headers["authorization"] == "Bearer synthetic-access-token"
     payload = __import__("json").loads(request.content)
     assert payload["internetMessageHeaders"][0]["name"] == "x-nexora-idempotency-key"

@@ -22,6 +22,7 @@ has been provisioned or changed.
    - authenticated CRM API → `nexora_crm_api`
    - Outlook draft runtime → `nexora_email_draft_runtime`
    - reporting principal → `nexora_readonly_analyst`
+   - decision-ledger runtime → `nexora_decision_runtime`
 6. Verify no principal is a table owner, schema owner, superuser, replication
    principal, or member of a migration/administration role.
 7. Run the privilege tests using the actual login principals, not only a DBA

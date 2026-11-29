@@ -14,6 +14,7 @@ from integrations.microsoft365.graph_mail import (
     GraphMailHTTPError,
     MicrosoftGraphDraftClient,
 )
+from integrations.microsoft365.postgres import PostgresEmailGovernanceRepository
 
 __all__ = [
     "ApprovedEmailTemplate",
@@ -26,4 +27,5 @@ __all__ = [
     "GraphMailHTTPError",
     "MicrosoftGraphDraftClient",
     "OutlookDraftService",
+    "PostgresEmailGovernanceRepository",
 ]

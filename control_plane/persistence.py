@@ -74,6 +74,8 @@ class PostgresWorkflowRepository:
                 )
                 if cursor.rowcount != 1:
                     raise WorkflowConcurrencyError("workflow_compare_and_swap_failed")
+                from psycopg.types.json import Jsonb
+
                 cursor.execute(
                     """
                     INSERT INTO workflow_transition_events
@@ -87,7 +89,7 @@ class PostgresWorkflowRepository:
                         current.value,
                         target.value,
                         actor_id,
-                        evidence,
+                        Jsonb(evidence),
                     ),
                 )
         return PersistedTransition(

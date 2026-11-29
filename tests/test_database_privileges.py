@@ -39,7 +39,7 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
 
     checks = {
         "nexora_twilio_intake": {
-            ("crm_leads", "INSERT"): True,
+            ("crm_leads", "INSERT"): False,
             ("crm_leads", "SELECT"): False,
             ("crm_leads", "UPDATE"): False,
             ("crm_follow_up_tasks", "INSERT"): True,
@@ -61,7 +61,7 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
             ("approved_email_templates", "SELECT"): True,
             ("email_consent_records", "SELECT"): True,
             ("email_draft_outbox", "SELECT"): True,
-            ("email_draft_outbox", "INSERT"): True,
+            ("email_draft_outbox", "INSERT"): False,
             ("email_draft_outbox", "UPDATE"): False,
             ("email_draft_outbox", "DELETE"): False,
             ("email_consent_records", "INSERT"): False,

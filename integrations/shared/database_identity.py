@@ -1,7 +1,5 @@
 """Fail-closed verification of the PostgreSQL login identity used by each service."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import Any
 

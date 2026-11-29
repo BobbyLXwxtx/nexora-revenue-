@@ -60,7 +60,7 @@
       <div class="service"><div><strong>Internal CRM</strong><small>Encrypted inbound lead intake, staff-review tasks, Entra token checks, dedicated PostgreSQL identity enforcement, and role-scoped aggregate metrics API</small></div><span class="state ready">CODED · NOT LIVE</span></div>
       <div class="service"><div><strong>Twilio inbound voice</strong><small>Signed webhooks, AI disclosure, inbound-only; no recording or outbound calls</small></div><span class="state pending">DISABLED</span></div>
       <div class="service"><div><strong>Microsoft 365 / Outlook</strong><small>Governed email drafts; no sending route implemented</small></div><span class="state pending">NOT CONNECTED</span></div>
-      <div class="service"><div><strong>Identity / Entra ID</strong><small>JWT validation integration prepared; tenant and app identities pending</small></div><span class="state pending">NOT CONFIGURED</span></div>
+      <div class="service"><div><strong>Identity / Entra ID</strong><small>MSAL authorization-code + PKCE browser client and server JWT validation implemented; tenant, SPA/API apps, scope and role assignments pending</small></div><span class="state pending">CODE READY · NOT CONFIGURED</span></div>
       <div class="service"><div><strong>Azure hosting</strong><small>Deployment-disabled infrastructure baseline; no cloud resources</small></div><span class="state pending">NOT PROVISIONED</span></div>
       <div class="service"><div><strong>Decision authority & engineering swarm</strong><small>Weighted confidence/risk engine, five-role consensus, safe assumption registry, append-only work ledger and scheduler-neutral cycle coordinator</small></div><span class="state pending">CODED · CI PENDING</span></div>
       <div class="service"><div><strong>Payments</strong><small>Explicitly excluded from the product and repository scope</small></div><span class="state">EXCLUDED</span></div>
@@ -75,7 +75,8 @@
       <div class="gate"><span class="dot green"></span><span>Runtime login identity verification tested with a real PostgreSQL CI login</span></div>
       <div class="gate"><span class="dot green"></span><span>Role-scoped aggregate CRM metrics endpoint, PostgreSQL integration test and migration replay verified</span></div>
       <div class="gate"><span class="dot"></span><span>Live database and distinct service login principals</span></div>
-      <div class="gate"><span class="dot"></span><span>Entra tenant, identity assignments, and secret manager</span></div>
+      <div class="gate"><span class="dot green"></span><span>MSAL Browser PKCE client, session-scoped cache and same-origin bearer API call implemented</span></div>
+      <div class="gate"><span class="dot"></span><span>Entra tenant, SPA/API registrations, delegated scope, app roles and secret manager</span></div>
       <div class="gate"><span class="dot"></span><span>Alberta privacy / telecom review and activation approvals</span></div>
       <div class="gate"><span class="dot green"></span><span>Decision authority and five-role consensus engine implemented; release-branch CI pending</span></div>
       <div class="gate"><span class="dot green"></span><span>Terminal backlog states require a separate non-login engineering approver group, not granted to agents</span></div>

@@ -119,7 +119,12 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                 ("nexora_crm_api", "crm_leads", "caller_e164_ciphertext", "UPDATE"),
                 ("nexora_crm_api", "crm_leads", "contact_permission_status", "UPDATE"),
                 ("nexora_email_draft_runtime", "email_draft_outbox", "idempotency_key", "UPDATE"),
-                ("nexora_email_draft_runtime", "email_draft_outbox", "recipient_email_ciphertext", "UPDATE"),
+                (
+                    "nexora_email_draft_runtime",
+                    "email_draft_outbox",
+                    "recipient_email_ciphertext",
+                    "UPDATE",
+                ),
             ]
             for role, table, column, privilege in forbidden:
                 cursor.execute(

@@ -88,8 +88,11 @@ class CRMASGI:
         try:
             with self._service_factory() as service:
                 if path == "/crm/leads" and method == "GET":
+                    query_string = bytes(scope.get("query_string", b"")).decode(
+                        "ascii", errors="strict"
+                    )
                     query = parse_qs(
-                        bytes(scope.get("query_string", b"")).decode("ascii", errors="strict"),
+                        query_string,
                         keep_blank_values=True,
                         strict_parsing=False,
                         max_num_fields=8,

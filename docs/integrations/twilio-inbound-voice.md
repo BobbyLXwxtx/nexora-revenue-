@@ -11,10 +11,14 @@ Twilio is NEXORA's selected provider for inbound voice. The implementation is in
 - `integrations/twilio/application.py`: environment-driven composition root, request-scoped PostgreSQL connections, disabled by default.
 - `integrations/crm/postgres.py`: encrypted CRM lead persistence, list/detail reads, guarded status/owner updates, HMAC-keyed idempotency fingerprints, staff-review task creation, idempotent Twilio call audit.
 - `database/migrations/0007_crm_inbound_voice.sql`: CRM leads, follow-up tasks, append-only CRM/call events and indexes.
+- `database/migrations/0008_crm_provenance_fields.sql`: record ownership and explicit unverified state.
+- `database/migrations/0009_crm_lead_lifecycle_guards.sql`: optimistic versioning, finite status transitions, protected source fields, and delete/truncate guards.
 
 The CRM stores caller number, dialed number, and speech transcript as AES-256-GCM ciphertext. A separate HMAC key fingerprints the request for duplicate detection without storing raw PII or a plain SHA hash. The key material must be supplied through a secret manager; no key is committed. The app refuses to start when enabled without its required database, Twilio, canonical URL, encryption, and fingerprint configuration.
 
 Each unique Twilio CallSid creates one lead and one staff-review task. Replays with the same content return the same lead. Reuse of a CallSid with changed content is rejected. Contact permission remains `unknown`; receiving an inbound call is not treated as permission for later marketing contact. CRM creation and its audit event are committed transactionally.
+
+The CRM repository also supports paginated lead queue reads, decrypted lead detail reads, and optimistic-concurrency updates to owner and status. The finite status path is `needs_review → in_progress → qualified → closed`, with `needs_review → closed` and `in_progress → closed` allowed for closure. Stale versions and invalid transitions are rejected. Source identity, original encrypted intake fields, consent status, and verification timestamps cannot be changed through the general update method. Contact permission and verification require separate evidence-backed workflows. These repository methods must only be called behind a future authenticated CRM service/API; no public CRM CRUD endpoint is exposed yet.
 
 ## Call flow
 

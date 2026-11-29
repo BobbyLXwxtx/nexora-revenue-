@@ -127,6 +127,9 @@ REVOKE ALL ON policy_artifacts, policy_versions, approval_decisions,
     FROM nexora_twilio_intake, nexora_crm_api,
          nexora_email_draft_runtime, nexora_readonly_analyst, nexora_decision_runtime, nexora_event_ingress;
 
+-- Decision runtime may read the active policy and activation ledger, but cannot amend either.
+GRANT SELECT ON policy_versions, policy_version_activations TO nexora_decision_runtime;
+
 -- Service roles are not owners and cannot create schema objects or administer roles.
 REVOKE CREATE ON SCHEMA public FROM
     nexora_twilio_intake, nexora_crm_api,

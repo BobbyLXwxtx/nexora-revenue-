@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import ContextManager
+from contextlib import AbstractContextManager
 from urllib.parse import parse_qs
 
 from integrations.twilio.inbound import InboundCallController, InboundCallResult
 
 ASGISend = Callable[[dict[str, object]], Awaitable[None]]
 ASGIReceive = Callable[[], Awaitable[dict[str, object]]]
-ControllerFactory = Callable[[], ContextManager[InboundCallController]]
+ControllerFactory = Callable[[], AbstractContextManager[InboundCallController]]
 
 
 class TwilioInboundASGI:

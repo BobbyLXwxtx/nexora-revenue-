@@ -7,12 +7,23 @@ from datetime import UTC, datetime
 from typing import Protocol
 from uuid import uuid4
 
+SAFE_ASSUMPTION_SCOPES = frozenset(
+    {
+        "implementation_detail",
+        "ui_layout",
+        "test_fixture",
+        "documentation_format",
+        "nonproduction_tooling",
+    }
+)
+
 
 @dataclass(frozen=True, slots=True)
 class AssumptionRecord:
     assumption_id: str
     decision_id: str
     topic: str
+    scope: str
     reason: str
     decision: str
     source_ref: str
@@ -36,12 +47,14 @@ class AssumptionRecord:
         )
         if not all(required):
             raise ValueError("assumption_provenance_fields_required")
+        if self.scope not in SAFE_ASSUMPTION_SCOPES:
+            raise ValueError("assumption_scope_cannot_override_governance")
         if (
             isinstance(self.confidence_score, bool)
             or not isinstance(self.confidence_score, int)
-            or not 0 <= self.confidence_score <= 100
+            or not 80 <= self.confidence_score <= 100
         ):
-            raise ValueError("assumption_confidence_must_be_integer_0_to_100")
+            raise ValueError("assumption_confidence_must_be_80_to_100")
         if self.created_at.tzinfo is None:
             raise ValueError("assumption_timestamp_must_be_timezone_aware")
 
@@ -51,6 +64,7 @@ class AssumptionRecord:
         *,
         decision_id: str,
         topic: str,
+        scope: str,
         reason: str,
         decision: str,
         source_ref: str,
@@ -63,6 +77,7 @@ class AssumptionRecord:
             assumption_id=str(uuid4()),
             decision_id=decision_id,
             topic=topic,
+            scope=scope,
             reason=reason,
             decision=decision,
             source_ref=source_ref,

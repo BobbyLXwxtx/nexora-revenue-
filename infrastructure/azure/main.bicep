@@ -17,6 +17,18 @@ param namePrefix string = 'nexora'
 @description('App Service SKU. This existing API baseline is not enabled by default.')
 param appServiceSkuName string = 'B1'
 
+@description('Separate, explicit opt-in for authenticated GitHub event ingress. Requires deployResources=true and a configured Key Vault secret.')
+param enableGithubWebhook bool = false
+
+@description('Key Vault secret URI containing the GitHub webhook HMAC secret. Only referenced when webhook ingress is enabled.')
+param githubWebhookSecretUri string = '__NOT_CONFIGURED__'
+
+@description('Private PostgreSQL Flexible Server FQDN for the isolated event-ingress role.')
+param engineeringIngressDatabaseHost string = '__NOT_CONFIGURED__'
+
+@description('Database containing the append-only GitHub receipt schema.')
+param engineeringIngressDatabaseName string = '__NOT_CONFIGURED__'
+
 @description('Separate, explicit opt-in for the scheduled autonomous engineering cycle. Requires deployResources=true.')
 param enableCycleJob bool = false
 
@@ -161,11 +173,60 @@ resource apiApp 'Microsoft.Web/sites@2023-12-01' = if (deployResources) {
           value: 'false'
         }
         {
+          name: 'NEXORA_GITHUB_WEBHOOK_ENABLED'
+          value: enableGithubWebhook ? 'true' : 'false'
+        }
+        {
+          name: 'NEXORA_GITHUB_WEBHOOK_REPOSITORY'
+          value: 'BobbyLXwxtx/nexora-revenue-'
+        }
+        {
+          name: 'NEXORA_GITHUB_WEBHOOK_SECRET'
+          value: enableGithubWebhook ? '@Microsoft.KeyVault(SecretUri=${githubWebhookSecretUri})' : ''
+        }
+        {
+          name: 'NEXORA_ENGINEERING_INGRESS_AUTH_MODE'
+          value: 'entra'
+        }
+        {
+          name: 'NEXORA_ENGINEERING_INGRESS_DATABASE_HOST'
+          value: engineeringIngressDatabaseHost
+        }
+        {
+          name: 'NEXORA_ENGINEERING_INGRESS_DATABASE_PORT'
+          value: '5432'
+        }
+        {
+          name: 'NEXORA_ENGINEERING_INGRESS_DATABASE_NAME'
+          value: engineeringIngressDatabaseName
+        }
+        {
+          name: 'NEXORA_ENGINEERING_INGRESS_DATABASE_USER'
+          value: appName
+        }
+        {
+          name: 'NEXORA_ENGINEERING_INGRESS_DATABASE_SSLROOTCERT'
+          value: '/etc/ssl/certs/ca-certificates.crt'
+        }
+        {
           name: 'WEBSITE_RUN_FROM_PACKAGE'
           value: '1'
         }
       ]
     }
+  }
+}
+
+resource apiWebhookKeyVaultRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployResources && enableGithubWebhook) {
+  name: guid(keyVault.id, apiApp.id, 'KeyVaultSecretsUser')
+  scope: keyVault
+  properties: {
+    roleDefinitionId: subscriptionResourceId(
+      'Microsoft.Authorization/roleDefinitions',
+      '4633458b-17de-408a-b874-0445c86b69e6'
+    )
+    principalId: apiApp.identity.principalId
+    principalType: 'ServicePrincipal'
   }
 }
 
@@ -300,6 +361,7 @@ output appName string = deployResources ? apiApp.name : ''
 output keyVaultName string = deployResources ? keyVault.name : ''
 output appInsightsName string = deployResources ? appInsights.name : ''
 output logWorkspaceName string = deployResources ? workspace.name : ''
+output githubWebhookEnabled bool = deployResources && enableGithubWebhook
 output autonomousCycleJobEnabled bool = deployResources && enableCycleJob
 output autonomousCycleJobName string = deployResources && enableCycleJob ? cycleJob.name : ''
 output autonomousCycleScheduleUtc string = deployResources && enableCycleJob ? '*/15 * * * *' : ''

@@ -205,12 +205,12 @@ def test_cycle_run_is_persisted_as_an_immutable_record() -> None:
             status="completed",
             observations_reviewed=12,
             decisions_recorded=8,
-            work_items_created=3,
+            work_items_ensured=3,
             summary={"source": "synthetic-ci", "new_work_types": ["test_gap"]},
         )
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT observations_reviewed, decisions_recorded, work_items_created "
+                "SELECT observations_reviewed, decisions_recorded, work_items_ensured "
                 "FROM autonomous_cycle_runs WHERE cycle_id = %s",
                 (cycle_id,),
             )

@@ -46,7 +46,11 @@ GRANT USAGE ON SCHEMA public TO
 -- Twilio can insert immutable inbound records and inspect only its idempotency key.
 GRANT SELECT (lead_id, source_system, source_event_id, request_fingerprint)
     ON crm_leads TO nexora_twilio_intake;
-GRANT INSERT ON crm_leads, crm_follow_up_tasks, crm_lead_events, twilio_call_events
+GRANT INSERT (lead_id, source_system, source_event_id, source_channel,
+              caller_e164_ciphertext, dialed_number_ciphertext,
+              enquiry_text_ciphertext, request_fingerprint, classification, provenance)
+    ON crm_leads TO nexora_twilio_intake;
+GRANT INSERT ON crm_follow_up_tasks, crm_lead_events, twilio_call_events
     TO nexora_twilio_intake;
 
 -- CRM staff API can read operational CRM data and update only governed lifecycle fields.
@@ -60,7 +64,11 @@ GRANT SELECT ON approved_email_templates, policy_versions, policy_version_activa
     approval_decisions, email_consent_records, email_consent_revocations,
     email_suppression_records, email_draft_outbox
     TO nexora_email_draft_runtime;
-GRANT INSERT ON email_draft_outbox, email_draft_events TO nexora_email_draft_runtime;
+GRANT INSERT (idempotency_key, request_fingerprint, template_id, template_version,
+              recipient_email_ciphertext, recipient_email_hmac, consent_id,
+              purpose, lead_id, requested_by)
+    ON email_draft_outbox TO nexora_email_draft_runtime;
+GRANT INSERT ON email_draft_events TO nexora_email_draft_runtime;
 GRANT UPDATE (status, graph_message_id, updated_at)
     ON email_draft_outbox TO nexora_email_draft_runtime;
 

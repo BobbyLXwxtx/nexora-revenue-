@@ -36,7 +36,9 @@ class FakeConnection:
         return self.fake_cursor
 
 
-def valid_row(*, login="nexora_crm_login", current=None, memberships=None):
+def valid_row(
+    *, login="nexora_crm_login", current=None, memberships=None, usable=None
+):
     return (
         login,
         current or login,
@@ -46,7 +48,8 @@ def valid_row(*, login="nexora_crm_login", current=None, memberships=None):
         False,
         False,
         False,
-        memberships or ["nexora_crm_api"],
+        memberships if memberships is not None else ["nexora_crm_api"],
+        usable if usable is not None else ["nexora_crm_api"],
     )
 
 
@@ -108,3 +111,14 @@ def test_database_identity_rejects_unknown_expected_role():
         assert "unknown_nexora_service_role" in str(exc)
     else:
         raise AssertionError("unknown service roles must be rejected")
+
+def test_database_identity_rejects_non_inherited_service_role():
+    connection = FakeConnection(valid_row(usable=[]))
+    try:
+        verify_database_identity(
+            connection, expected_service_role="nexora_crm_api"
+        )
+    except DatabaseIdentityError as exc:
+        assert "membership_mismatch" in str(exc)
+    else:
+        raise AssertionError("non-inherited service role must be rejected")

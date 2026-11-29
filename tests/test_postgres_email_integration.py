@@ -112,7 +112,13 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
                 VALUES (%s, 'governance_change', %s, 'policy-author', %s,
                         'approved', 'approve email policy', %s, %s)
                 """,
-                (uuid4(), str(proposal_id), governance_approver, policy_version_id, governance_grant_id),
+                (
+                    uuid4(),
+                    str(proposal_id),
+                    governance_approver,
+                    policy_version_id,
+                    governance_grant_id,
+                ),
             )
             governance_approval = cursor.execute(
                 """
@@ -273,7 +279,8 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
             with connection.transaction():
                 with connection.cursor() as cursor:
                     cursor.execute(
-                        "UPDATE email_consent_records SET purpose = 'marketing' WHERE consent_id = %s",
+                        """UPDATE email_consent_records
+                              SET purpose = 'marketing' WHERE consent_id = %s""",
                         (consent_id,),
                     )
         assert PostgresAuditSink(connection).verify()

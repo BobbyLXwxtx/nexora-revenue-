@@ -292,7 +292,9 @@ class PostgresGitHubReceiptRepository:
                         raise ReceiptConflict("github_delivery_reused_with_different_content")
             if inserted is not None:
                 self._audit.append(
-                    event_id=uuid5(NAMESPACE_URL, f"nexora:github-receipt-audit:{receipt_uuid}"),
+                    event_id=str(
+                        uuid5(NAMESPACE_URL, f"nexora:github-receipt-audit:{receipt_uuid}")
+                    ),
                     event_type="engineering.external_event.received",
                     actor_id=f"github:{event.repository_full_name}",
                     payload={

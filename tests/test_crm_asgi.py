@@ -208,3 +208,14 @@ def test_crm_api_rejects_duplicate_json_keys_and_query_parameters() -> None:
 
 def test_crm_api_is_disabled_by_default() -> None:
     assert isinstance(create_app({}), CRMAPIDisabledASGI)
+
+def test_crm_api_rejects_shared_legacy_database_url() -> None:
+    import pytest
+
+    with pytest.raises(RuntimeError, match="NEXORA_CRM_API_DATABASE_URL"):
+        create_app(
+            {
+                "NEXORA_CRM_API_ENABLED": "true",
+                "NEXORA_DATABASE_URL": "postgresql://shared@example.test/nexora",
+            }
+        )

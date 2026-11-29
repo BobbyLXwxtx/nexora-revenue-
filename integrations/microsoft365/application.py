@@ -76,8 +76,17 @@ def create_app(environ: Mapping[str, str] | None = None):
         client_secret=settings["NEXORA_ENTRA_CLIENT_SECRET"],
     )
     graph = MicrosoftGraphDraftClient(token_provider=graph_tokens)
+    allowed_client_ids = frozenset(
+        value.strip()
+        for value in settings["NEXORA_ENTRA_ALLOWED_CLIENT_IDS"].split(",")
+        if value.strip()
+    )
+    if not allowed_client_ids:
+        raise RuntimeError("entra_allowed_client_ids_must_not_be_empty")
     actor_resolver = EntraJWTActorResolver(
-        tenant_id=tenant_id, client_id=crm_audience
+        tenant_id=tenant_id,
+        client_id=crm_audience,
+        allowed_client_ids=allowed_client_ids,
     )
     dsn = settings["NEXORA_OUTLOOK_DATABASE_URL"]
     mailbox = settings["NEXORA_OUTLOOK_MAILBOX_USER_ID"]

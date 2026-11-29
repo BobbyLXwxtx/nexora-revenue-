@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from integrations.crm.application import create_app as create_crm_app
 from integrations.engineering.application import create_app as create_engineering_app
 from integrations.engineering.asgi import GitHubWebhookDisabledASGI
-from integrations.crm.application import create_app as create_crm_app
 from integrations.microsoft365.application import create_app as create_outlook_app
 from integrations.twilio.application import create_app as create_twilio_app
 

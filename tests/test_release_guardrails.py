@@ -16,6 +16,8 @@ def test_production_and_external_integrations_remain_explicitly_disabled() -> No
     assert "NEXORA_CRM_API_ENABLED=false" in env
     assert "NEXORA_TWILIO_ENABLED=false" in env
     assert "NEXORA_GRAPH_MAIL_ENABLED=false" in env
+    assert "NEXORA_GITHUB_WEBHOOK_ENABLED=false" in env
+    assert "NEXORA_DECISION_AUTH_MODE=password" in env
     assert "param deployResources bool = false" in bicep
     assert '"deployResources": {\n      "value": false' in parameters
     for name in (

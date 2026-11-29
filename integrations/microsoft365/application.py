@@ -89,6 +89,9 @@ def create_app(environ: Mapping[str, str] | None = None):
         from integrations.microsoft365.postgres import PostgresEmailGovernanceRepository
 
         with psycopg.connect(dsn) as connection:
+            from integrations.shared.database_identity import verify_database_identity
+
+            verify_database_identity(connection, expected_service_role="nexora_email_draft_runtime")
             protector = AesGcmFieldProtector(encryption_key)
             fingerprinter = HmacRequestFingerprinter(fingerprint_key)
             repository = PostgresEmailGovernanceRepository(

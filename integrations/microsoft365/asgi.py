@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Awaitable, Callable, ContextManager
+from collections.abc import Awaitable, Callable
+from contextlib import AbstractContextManager
 from typing import Protocol
 
 from integrations.crm.service import CRMActor
@@ -29,7 +30,7 @@ class OutlookDraftASGI:
         self,
         *,
         actor_resolver: ActorResolver,
-        service_factory: Callable[[], ContextManager[OutlookDraftService]],
+        service_factory: Callable[[], AbstractContextManager[OutlookDraftService]],
         max_body_bytes: int = 16_384,
     ) -> None:
         self._actor_resolver = actor_resolver

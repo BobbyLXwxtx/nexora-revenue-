@@ -296,3 +296,168 @@ def test_postgres_audit_sink_serializes_concurrent_appends() -> None:
     assert len(set(hashes)) == len(event_ids)
     with psycopg.connect(DSN) as connection:
         assert PostgresAuditSink(connection).verify()
+
+
+
+def test_persistent_execution_requires_approved_policy_and_is_idempotent() -> None:
+    import psycopg
+    from psycopg.types.json import Jsonb
+
+    from control_plane.postgres_execution import PostgresMockExecutionGateway
+
+    request_id = uuid4()
+    workflow_id = uuid4()
+    definition_id = uuid4()
+    artifact_id = uuid4()
+    policy_version_id = uuid4()
+    proposal_id = uuid4()
+    governance_approval_id = uuid4()
+    execution_approval_id = uuid4()
+    grant_id = uuid4()
+    actor = f"requester-{uuid4()}"
+    approver = f"approver-{uuid4()}"
+    action = "mock.record_test_event"
+
+    with psycopg.connect(DSN) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO policy_artifacts
+                    (artifact_id, artifact_type, artifact_key, owner_id, classification)
+                VALUES (%s, 'business_policy', %s, 'governance', 'internal')
+                """,
+                (artifact_id, f"EXEC-{artifact_id}"),
+            )
+            cursor.execute(
+                """
+                INSERT INTO policy_versions
+                    (policy_version_id, artifact_id, version, status, effective_at,
+                     content, checksum_sha256, created_by)
+                VALUES (%s, %s, '1.0.0', 'in_review', now() - interval '2 minutes',
+                        %s, %s, 'policy-author')
+                """,
+                (
+                    policy_version_id,
+                    artifact_id,
+                    Jsonb({"allowed_actions": [action]}),
+                    "b" * 64,
+                ),
+            )
+            cursor.execute(
+                """
+                INSERT INTO governance_change_proposals
+                    (proposal_id, artifact_id, proposed_version_id, requested_by,
+                     rationale, impact_assessment)
+                VALUES (%s, %s, %s, 'policy-author', 'test policy approval', %s)
+                """,
+                (proposal_id, artifact_id, policy_version_id, Jsonb({"risk": "low"})),
+            )
+            cursor.execute(
+                """
+                INSERT INTO governance_authority_grants
+                    (authority_grant_id, principal_id, authority_key, scope_key,
+                     granted_by, independently_approved_by, valid_from)
+                VALUES (%s, %s, 'governance_approver', '*',
+                        'appointing-officer', 'independent-reviewer',
+                        now() - interval '1 hour')
+                """,
+                (grant_id, approver),
+            )
+            cursor.execute(
+                """
+                INSERT INTO approval_decisions
+                    (approval_id, subject_type, subject_id, requested_by, decided_by,
+                     decision, rationale, policy_version_id, authority_grant_id)
+                VALUES (%s, 'governance_change', %s, 'policy-author', %s,
+                        'approved', 'approve test policy', %s, %s)
+                """,
+                (
+                    governance_approval_id,
+                    str(proposal_id),
+                    approver,
+                    policy_version_id,
+                    grant_id,
+                ),
+            )
+            cursor.execute(
+                """
+                INSERT INTO policy_version_activations
+                    (activation_id, proposal_id, policy_version_id, approval_id,
+                     activated_by, effective_at)
+                VALUES (%s, %s, %s, %s, %s, now() - interval '1 minute')
+                """,
+                (
+                    uuid4(),
+                    proposal_id,
+                    policy_version_id,
+                    governance_approval_id,
+                    approver,
+                ),
+            )
+            cursor.execute(
+                """
+                INSERT INTO workflow_definitions
+                    (workflow_definition_id, workflow_key, version, status,
+                     definition, checksum_sha256)
+                VALUES (%s, %s, '1.0.0', 'approved', %s, %s)
+                """,
+                (
+                    definition_id,
+                    f"exec-test-{definition_id}",
+                    Jsonb({"states": ["approved"]}),
+                    "c" * 64,
+                ),
+            )
+            cursor.execute(
+                """
+                INSERT INTO workflow_instances
+                    (workflow_instance_id, workflow_definition_id, current_state,
+                     version, subject_id, created_by)
+                VALUES (%s, %s, 'approved', 4, %s, %s)
+                """,
+                (workflow_id, definition_id, str(request_id), actor),
+            )
+            cursor.execute(
+                """
+                INSERT INTO approval_decisions
+                    (approval_id, subject_type, subject_id, requested_by, decided_by,
+                     decision, rationale, policy_version_id, authority_grant_id)
+                VALUES (%s, 'execution_request', %s, %s, %s,
+                        'approved', 'approve mock execution', %s, %s)
+                """,
+                (
+                    execution_approval_id,
+                    str(request_id),
+                    actor,
+                    approver,
+                    policy_version_id,
+                    grant_id,
+                ),
+            )
+
+        gateway = PostgresMockExecutionGateway(connection)
+        kwargs = {
+            "execution_request_id": str(request_id),
+            "idempotency_key": f"idem-{request_id}",
+            "actor_id": actor,
+            "action_key": action,
+            "workflow_instance_id": str(workflow_id),
+            "approval_id": str(execution_approval_id),
+            "payload": {"test": True},
+        }
+        result = gateway.execute(**kwargs)
+        assert result.status == "simulated"
+        assert result.reason == "mock_adapter_only"
+        assert result.output == {"accepted_action": action, "input": {"test": True}}
+
+        replay = gateway.execute(**kwargs)
+        assert replay == result
+        with pytest.raises(ValueError, match="idempotency_key_reused"):
+            gateway.execute(**{**kwargs, "payload": {"test": False}})
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(*) FROM execution_results WHERE execution_request_id = %s",
+                (request_id,),
+            )
+            assert cursor.fetchone()[0] == 1

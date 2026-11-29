@@ -37,7 +37,6 @@ services:
       - /tmp:size=16m,noexec,nosuid
       - /var/cache/nginx:size=16m
       - /var/run:size=1m
-      - /tmp:size=16m,noexec,nosuid
     security_opt:
       - no-new-privileges:true
     cap_drop:

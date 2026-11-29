@@ -39,18 +39,18 @@
     <div class="header-right"><span class="pill good">DEVELOPMENT</span><span class="pill warn">LIVE SYSTEMS DISABLED</span></div>
   </header>
   <section class="intro">
-    <div><div class="eyebrow">Internal revenue operations</div><h2>Executive control dashboard</h2><p>Governed operating view of the NEXORA internal revenue platform. This build dashboard reports verified repository and CI state; operational CRM metrics remain unavailable until a secured database and identity environment are connected.</p></div>
+    <div><div class="eyebrow">Internal revenue operations</div><h2>Executive control dashboard</h2><p>Governed operating view of the NEXORA internal revenue platform. This build dashboard reports verified repository and CI state; an authenticated aggregate CRM metrics endpoint is implemented, but operational CRM metrics remain unavailable until a secured database and identity environment are connected.</p></div>
     <div class="updated">Baseline: 29 Nov 2026<br>Environment: Repository / CI only</div>
   </section>
   <main class="grid">
-    <article class="card metric"><div class="label">Latest CI verification</div><div class="value">PASS</div><div class="note">Run #46260596549 · GitHub Actions</div></article>
+    <article class="card metric"><div class="label">Latest CI verification</div><div class="value">PASS</div><div class="note">Run #46260710909 · GitHub Actions</div></article>
     <article class="card metric"><div class="label">PostgreSQL migrations</div><div class="value">15</div><div class="note">Applied and replay-tested in CI</div></article>
     <article class="card metric"><div class="label">Service security roles</div><div class="value">4</div><div class="note">ACL and runtime identity checks passed in CI</div></article>
     <article class="card metric"><div class="label">Production resources</div><div class="value">0</div><div class="note">No Azure resources provisioned</div></article>
 
     <section class="card section">
       <h3>Platform services <span class="sub">· implementation and activation state</span></h3>
-      <div class="service"><div><strong>Internal CRM</strong><small>Encrypted inbound lead intake, staff-review tasks, Entra token checks and dedicated PostgreSQL identity enforcement</small></div><span class="state ready">CODED · NOT LIVE</span></div>
+      <div class="service"><div><strong>Internal CRM</strong><small>Encrypted inbound lead intake, staff-review tasks, Entra token checks, dedicated PostgreSQL identity enforcement, and role-scoped aggregate metrics API</small></div><span class="state ready">CODED · NOT LIVE</span></div>
       <div class="service"><div><strong>Twilio inbound voice</strong><small>Signed webhooks, AI disclosure, inbound-only; no recording or outbound calls</small></div><span class="state pending">DISABLED</span></div>
       <div class="service"><div><strong>Microsoft 365 / Outlook</strong><small>Governed email drafts; no sending route implemented</small></div><span class="state pending">NOT CONNECTED</span></div>
       <div class="service"><div><strong>Identity / Entra ID</strong><small>JWT validation integration prepared; tenant and app identities pending</small></div><span class="state pending">NOT CONFIGURED</span></div>
@@ -65,6 +65,7 @@
       <div class="gate"><span class="dot green"></span><span>CRM / Twilio / Outlook integration code paths</span></div>
       <div class="gate"><span class="dot green"></span><span>Service-role bootstrap and negative ACL tests</span></div>
       <div class="gate"><span class="dot green"></span><span>Runtime login identity verification tested with a real PostgreSQL CI login</span></div>
+      <div class="gate"><span class="dot green"></span><span>Role-scoped aggregate CRM metrics endpoint and privacy-safe query implemented</span></div>
       <div class="gate"><span class="dot"></span><span>Live database and distinct service login principals</span></div>
       <div class="gate"><span class="dot"></span><span>Entra tenant, identity assignments, and secret manager</span></div>
       <div class="gate"><span class="dot"></span><span>Alberta privacy / telecom review and activation approvals</span></div>
@@ -78,11 +79,12 @@
       <div class="activity"><time>29 Nov 2026</time><strong>Email draft pending-state default enforced</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Twilio inbound ASGI integration verified</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Runtime service identity checks verified against an isolated PostgreSQL login</strong><span class="state ready">CI PASS</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Authenticated, role-scoped aggregate CRM metrics endpoint implemented; database integration verification pending</strong><span class="state pending">CI RUNNING</span></div>
       <div class="activity"><time>Next</time><strong>Authenticated service-principal onboarding and runtime identity verification</strong><span class="state pending">IN PROGRESS</span></div>
     </section>
   </main>
   <div class="notice"><strong>Governance notice:</strong> This is a development dashboard, not a live operational console. No customer records are connected or displayed; live sales totals, call volumes, and email activity are unavailable. All external integrations remain disabled or unconnected. No spending, outreach, production deployment, or payments are authorized.</div>
-  <footer><span>NEXORA COMMAND · Internal only · Zero-drift governance</span><span><a href="https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46260596549">Latest CI verification</a> · <a href="https://github.com/BobbyLXwxtx/nexora-revenue-">Source repository</a></span></footer>
+  <footer><span>NEXORA COMMAND · Internal only · Zero-drift governance</span><span><a href="https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46260710909">Latest CI verification</a> · <a href="https://github.com/BobbyLXwxtx/nexora-revenue-">Source repository</a></span></footer>
 </div>
 </body>
 </html>

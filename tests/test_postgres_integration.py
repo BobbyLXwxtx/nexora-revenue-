@@ -191,3 +191,39 @@ def test_expired_and_revoked_authority_grants_cannot_approve() -> None:
                             revoked_grant,
                         ),
                     )
+
+
+
+def test_postgres_audit_sink_appends_verifiable_immutable_events() -> None:
+    import psycopg
+    from psycopg.errors import RaiseException
+
+    from control_plane.postgres_audit import PostgresAuditSink
+
+    first_id = str(uuid4())
+    second_id = str(uuid4())
+    with psycopg.connect(DSN) as connection:
+        sink = PostgresAuditSink(connection)
+        first_hash = sink.append(
+            event_id=first_id,
+            event_type="integration.test.started",
+            actor_id="integration-test",
+            payload={"case": "audit-chain", "ordinal": 1},
+        )
+        second_hash = sink.append(
+            event_id=second_id,
+            event_type="integration.test.completed",
+            actor_id="integration-test",
+            payload={"case": "audit-chain", "ordinal": 2},
+        )
+        assert first_hash != second_hash
+        assert sink.verify()
+        with pytest.raises(RaiseException, match="append-only"):
+            with connection.transaction():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "UPDATE audit_events SET event_type = 'tampered' "
+                        "WHERE audit_event_id = %s",
+                        (first_id,),
+                    )
+        assert sink.verify()

@@ -35,6 +35,9 @@
     "engineeringIngressDatabaseCaPath": {
       "value": "/etc/ssl/certs/ca-certificates.crt"
     },
+    "engineeringIngressDatabaseCaPath": {
+      "value": "/etc/ssl/certs/ca-certificates.crt"
+    },
     "cycleJobImage": {
       "value": "__NOT_CONFIGURED__"
     },

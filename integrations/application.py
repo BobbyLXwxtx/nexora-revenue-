@@ -17,6 +17,20 @@ class NEXORAASGI:
         if scope.get("type") != "http":
             return
         path = str(scope.get("path", ""))
+        if path == "/healthz" and scope.get("method") == "GET":
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 200,
+                    "headers": [
+                        (b"content-type", b"application/json; charset=utf-8"),
+                        (b"cache-control", b"no-store"),
+                        (b"x-content-type-options", b"nosniff"),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": b'{"status":"ok"}'})
+            return
         if path == "/crm/email-drafts":
             await self._outlook_app(scope, receive, send)
             return

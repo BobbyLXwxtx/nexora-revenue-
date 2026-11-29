@@ -313,7 +313,7 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
                 actor_id="sales-rep-1",
                 manager_scope=False,
             )
-        with pytest.raises(RaiseException, match="append-only"):
+        with pytest.raises(RaiseException, match="append_only"):
             with connection.transaction():
                 with connection.cursor() as cursor:
                     cursor.execute(

@@ -90,4 +90,7 @@ class MicrosoftGraphDraftClient:
         if not isinstance(message_id, str) or not message_id or result.get("isDraft") is not True:
             raise GraphMailError("microsoft_graph_draft_confirmation_missing")
         web_link = result.get("webLink")
-        return GraphDraft(message_id=message_id, web_link=web_link if isinstance(web_link, str) else None)
+        return GraphDraft(
+            message_id=message_id,
+            web_link=web_link if isinstance(web_link, str) else None,
+        )

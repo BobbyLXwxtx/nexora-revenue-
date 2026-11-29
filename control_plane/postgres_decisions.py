@@ -94,8 +94,6 @@ class PostgresDecisionLedger:
             )
 
     def record_assumption(self, *, record) -> None:
-        from psycopg.types.json import Jsonb
-
         with self._connection.transaction():
             with self._connection.cursor() as cursor:
                 cursor.execute(
@@ -216,8 +214,6 @@ class PostgresDecisionLedger:
         confidence_score: int,
         risk_score: int,
     ) -> tuple[str, bool]:
-        from psycopg.types.json import Jsonb
-
         if not dedupe_key or not title or not description or not source_ref:
             raise ValueError("engineering_work_item_provenance_required")
         with self._connection.transaction():

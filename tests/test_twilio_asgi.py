@@ -133,3 +133,16 @@ def test_twilio_application_fails_startup_when_enabled_without_secrets() -> None
 
     with pytest.raises(RuntimeError, match="missing_required_twilio_configuration"):
         create_app({"NEXORA_TWILIO_ENABLED": "true"})
+
+def test_twilio_rejects_shared_legacy_database_url() -> None:
+    from integrations.twilio.application import create_app
+
+    with pytest.raises(
+        RuntimeError, match="NEXORA_TWILIO_DATABASE_URL"
+    ):
+        create_app(
+            {
+                "NEXORA_TWILIO_ENABLED": "true",
+                "NEXORA_DATABASE_URL": "postgresql://shared@example.test/nexora",
+            }
+        )

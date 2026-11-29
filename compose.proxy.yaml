@@ -8,6 +8,7 @@ services:
       NEXORA_CRM_API_ENABLED: "false"
       NEXORA_TWILIO_ENABLED: "false"
       NEXORA_GRAPH_MAIL_ENABLED: "false"
+      NEXORA_GITHUB_WEBHOOK_ENABLED: "false"
     expose:
       - "8000"
     healthcheck:

@@ -111,3 +111,83 @@ def test_persistent_workflow_transition_is_atomic_and_versioned() -> None:
                 (instance_id,),
             )
             assert cursor.fetchone() == ("policy_validated", 2)
+
+
+
+def test_expired_and_revoked_authority_grants_cannot_approve() -> None:
+    import psycopg
+    from psycopg.errors import RaiseException
+
+    with psycopg.connect(DSN) as connection:
+        with connection.cursor() as cursor:
+            expired_grant = uuid4()
+            expired_approver = f"approver-{uuid4()}"
+            cursor.execute(
+                """
+                INSERT INTO governance_authority_grants
+                    (authority_grant_id, principal_id, authority_key, scope_key,
+                     granted_by, independently_approved_by, valid_from, expires_at)
+                VALUES (%s, %s, 'governance_approver', 'governance_change',
+                        'appointing-officer', 'independent-reviewer',
+                        now() - interval '2 hours', now() - interval '1 hour')
+                """,
+                (expired_grant, expired_approver),
+            )
+            with pytest.raises(RaiseException, match="authority_not_valid_at_decision_time"):
+                with connection.transaction():
+                    cursor.execute(
+                        """
+                        INSERT INTO approval_decisions
+                            (approval_id, subject_type, subject_id, requested_by, decided_by,
+                             decision, rationale, authority_grant_id)
+                        VALUES (%s, 'governance_change', %s, %s, %s,
+                                'approved', 'expired grant test', %s)
+                        """,
+                        (
+                            uuid4(),
+                            str(uuid4()),
+                            f"requester-{uuid4()}",
+                            expired_approver,
+                            expired_grant,
+                        ),
+                    )
+
+            revoked_grant = uuid4()
+            revoked_approver = f"approver-{uuid4()}"
+            cursor.execute(
+                """
+                INSERT INTO governance_authority_grants
+                    (authority_grant_id, principal_id, authority_key, scope_key,
+                     granted_by, independently_approved_by, valid_from)
+                VALUES (%s, %s, 'governance_approver', 'governance_change',
+                        'appointing-officer', 'independent-reviewer',
+                        now() - interval '1 hour')
+                """,
+                (revoked_grant, revoked_approver),
+            )
+            cursor.execute(
+                """
+                INSERT INTO governance_authority_revocations
+                    (revocation_id, authority_grant_id, revoked_by, reason)
+                VALUES (%s, %s, 'governance-admin', 'integration test revocation')
+                """,
+                (uuid4(), revoked_grant),
+            )
+            with pytest.raises(RaiseException, match="authority_revoked_at_decision_time"):
+                with connection.transaction():
+                    cursor.execute(
+                        """
+                        INSERT INTO approval_decisions
+                            (approval_id, subject_type, subject_id, requested_by, decided_by,
+                             decision, rationale, authority_grant_id)
+                        VALUES (%s, 'governance_change', %s, %s, %s,
+                                'approved', 'revoked grant test', %s)
+                        """,
+                        (
+                            uuid4(),
+                            str(uuid4()),
+                            f"requester-{uuid4()}",
+                            revoked_approver,
+                            revoked_grant,
+                        ),
+                    )

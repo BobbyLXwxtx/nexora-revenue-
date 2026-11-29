@@ -49,6 +49,16 @@ class Repository:
     def get_lead(self, **kwargs):
         return Detail(self.summary, "+14035550100", "+14035550200", "Synthetic enquiry")
 
+    def metrics(self, **kwargs):
+        return {
+            "total": 1,
+            "needs_review": 1,
+            "in_progress": 0,
+            "qualified": 0,
+            "closed": 0,
+            "unassigned": 0,
+        }
+
     def update_lead(self, **kwargs):
         self.updated = kwargs
         self.summary = Summary(
@@ -219,3 +229,28 @@ def test_crm_api_rejects_shared_legacy_database_url() -> None:
                 "NEXORA_DATABASE_URL": "postgresql://shared@example.test/nexora",
             }
         )
+
+
+
+def test_crm_metrics_endpoint_returns_aggregate_only_for_authenticated_actor() -> None:
+    repository = Repository()
+    app = CRMASGI(
+        actor_resolver=Resolver(actor("READ_ONLY_ANALYST", "analyst-1")),
+        service_factory=service_factory(repository),
+    )
+    response = run_asgi(
+        app,
+        {"type": "http", "method": "GET", "path": "/crm/metrics"},
+        headers=[(b"authorization", b"Bearer synthetic-token")],
+    )
+    assert response[0]["status"] == 200
+    payload = json.loads(response[1]["body"])
+    assert payload == {
+        "total": 1,
+        "needs_review": 1,
+        "in_progress": 0,
+        "qualified": 0,
+        "closed": 0,
+        "unassigned": 0,
+    }
+    assert "caller_e164" not in payload

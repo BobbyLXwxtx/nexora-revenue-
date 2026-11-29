@@ -35,7 +35,7 @@ python -m control_plane.migrations
 pytest
 ```
 
-The executive development dashboard is `apps/dashboard/index.html` (static status only; not connected to live CRM data). The unified ASGI entry point is `integrations.application:app`. CRM API and Twilio routes return HTTP 503 while their respective `NEXORA_CRM_API_ENABLED` and `NEXORA_TWILIO_ENABLED` flags are false. Outlook draft creation is available only through the disabled-by-default authenticated `POST /crm/email-drafts` route; there is no send route. Do not enable any integration until its activation gates are approved and all required secrets and database access are configured. When separately authorized for a local integration test, run:
+The interactive executive dashboard is served through the Nginx reverse-proxy stack defined in `compose.proxy.yaml`; it provides Overview, CRM metrics, Engineering and Governance views. CRM aggregates are fetched only through the authenticated same-origin API and remain unavailable until Entra sign-in and the CRM environment are configured. See [Reverse-proxy dashboard deployment](docs/deployment/reverse-proxy-dashboard.md). The unified ASGI entry point is `integrations.application:app`. CRM API and Twilio routes return HTTP 503 while their respective `NEXORA_CRM_API_ENABLED` and `NEXORA_TWILIO_ENABLED` flags are false. Outlook draft creation is available only through the disabled-by-default authenticated `POST /crm/email-drafts` route; there is no send route. Do not enable any integration until its activation gates are approved and all required secrets and database access are configured. When separately authorized for a local integration test, run:
 
 ```powershell
 uvicorn integrations.application:app --host 127.0.0.1 --port 8000

@@ -29,7 +29,7 @@ The platform is **not production-ready** because no Azure subscription, Entra te
 | Engineering backlog controls | PARTIAL — release branch | Finite work-item states and replay-safe persistence authored; decision runtime cannot make final approved/merged/completed transitions; approver role is non-login, unassigned and not usable |
 | Continuous operation | BLOCKED | Scheduler-neutral 15-minute runner is implemented as an invocation contract; no durable event source, scheduler, worker cluster, event bus or trusted execution adapters are deployed |
 | Autonomous agent workforce | BLOCKED | Agent role architecture is documented; no persistent 50+ agent runtime or department worker pool is running |
-| Browser authentication | BLOCKED | Implement and test Entra authorization-code + PKCE client, redirect URIs, logout, token audience/scopes, role assignments and session behavior |
+| Browser authentication | PARTIAL — code implemented, disabled | MSAL Browser authorization-code + PKCE client, sessionStorage cache, same-origin bearer API call and runtime config template added; still require tenant, SPA/API app registrations, exact redirect URIs, delegated scope, app roles, admin consent and real sign-in tests |
 | Production CRM database | BLOCKED | Provision only after approval; apply migrations; DBA-owned schema; distinct service principals; validate actual grants and restore |
 | Key management | BLOCKED | Generate unique production encryption/fingerprint keys, store in Key Vault, document versioned rotation and recovery |
 | Azure hosting/network | BLOCKED | Subscription and tenant absent; approved architecture, region/data-flow assessment, private ingress/egress and cost approval required |

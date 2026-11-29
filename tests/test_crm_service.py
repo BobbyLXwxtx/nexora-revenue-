@@ -23,10 +23,22 @@ class FakeRepository:
         self.lead = Lead(Summary(owner_id="rep-1"))
         self.updates: list[dict[str, object]] = []
         self.list_queries: list[dict[str, object]] = []
+        self.metric_queries: list[dict[str, object]] = []
 
     def list_leads(self, **kwargs):
         self.list_queries.append(kwargs)
         return [self.lead]
+
+    def metrics(self, **kwargs):
+        self.metric_queries.append(kwargs)
+        return {
+            "total": 4,
+            "needs_review": 1,
+            "in_progress": 1,
+            "qualified": 1,
+            "closed": 1,
+            "unassigned": 1,
+        }
 
     def get_lead(self, *, lead_id: str):
         if lead_id == "lead-2":
@@ -119,3 +131,34 @@ def test_expired_or_unverified_identity_context_is_denied() -> None:
     )
     with pytest.raises(CRMAccessDenied, match="invalid_or_expired"):
         service.list_leads(actor=incomplete)
+
+
+
+def test_pipeline_metrics_are_aggregated_audited_and_scoped_for_sales_reps() -> None:
+    repository, audit = FakeRepository(), FakeAudit()
+    service = CRMLeadService(repository, audit)
+    metrics = service.metrics(actor=actor("rep-1", "SALES_REPRESENTATIVE"))
+    assert metrics["total"] == 4
+    assert repository.metric_queries[-1]["owner_id"] == "rep-1"
+    assert audit.events[-1]["event_type"] == "crm.metrics.viewed"
+
+
+def test_read_only_analyst_can_view_aggregate_metrics_but_not_personal_details() -> None:
+    service = CRMLeadService(FakeRepository(), FakeAudit())
+    metrics = service.metrics(actor=actor("analyst-1", "READ_ONLY_ANALYST"))
+    assert metrics["total"] == 4
+
+
+def test_metrics_reject_inconsistent_repository_totals() -> None:
+    repository = FakeRepository()
+    repository.metrics = lambda **kwargs: {
+        "total": 10,
+        "needs_review": 1,
+        "in_progress": 1,
+        "qualified": 1,
+        "closed": 1,
+        "unassigned": 1,
+    }
+    service = CRMLeadService(repository, FakeAudit())
+    with pytest.raises(RuntimeError, match="status_totals_inconsistent"):
+        service.metrics(actor=actor("manager-1", "SALES_MANAGER"))

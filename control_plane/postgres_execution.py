@@ -117,14 +117,27 @@ class PostgresMockExecutionGateway:
                     return self._existing_result(cursor, stored_id, status)
 
                 cursor.execute(
-                    "SELECT current_state FROM workflow_instances "
-                    "WHERE workflow_instance_id = %s FOR UPDATE",
+                    """
+                    SELECT wi.current_state, wi.subject_id, wd.status
+                      FROM workflow_instances AS wi
+                      JOIN workflow_definitions AS wd
+                        ON wd.workflow_definition_id = wi.workflow_definition_id
+                     WHERE wi.workflow_instance_id = %s
+                     FOR UPDATE OF wi
+                    """,
                     (workflow_uuid,),
                 )
                 workflow_row = cursor.fetchone()
-                if workflow_row is None or workflow_row[0] != "approved":
-                    return self._block(cursor, request_uuid, actor_id, action_key,
-                                       "workflow_not_approved")
+                if (
+                    workflow_row is None
+                    or workflow_row[0] != "approved"
+                    or workflow_row[1] != str(request_uuid)
+                    or workflow_row[2] != "approved"
+                ):
+                    return self._block(
+                        cursor, request_uuid, actor_id, action_key,
+                        "workflow_not_approved_or_subject_mismatch",
+                    )
 
                 approval = self._approvals.get_approved_decision(
                     approval_id=str(approval_uuid),
@@ -137,8 +150,35 @@ class PostgresMockExecutionGateway:
                                        "matching_persisted_approval_missing")
 
                 if approval.policy_version_id is None:
-                    return self._block(cursor, request_uuid, actor_id, action_key,
-                                       "approval_policy_version_missing")
+                    return self._block(
+                        cursor, request_uuid, actor_id, action_key,
+                        "approval_policy_version_missing",
+                    )
+
+                cursor.execute(
+                    """
+                    SELECT g.authority_key, g.scope_key
+                      FROM governance_authority_grants AS g
+                      LEFT JOIN governance_authority_revocations AS r
+                        ON r.authority_grant_id = g.authority_grant_id
+                     WHERE g.authority_grant_id = %s
+                       AND g.principal_id = %s
+                       AND g.valid_from <= now()
+                       AND (g.expires_at IS NULL OR g.expires_at > now())
+                       AND r.revocation_id IS NULL
+                    """,
+                    (UUID(approval.authority_grant_id), approval.decided_by),
+                )
+                authority_row = cursor.fetchone()
+                if (
+                    authority_row is None
+                    or authority_row[0] != "governance_approver"
+                    or authority_row[1] not in {"execution_request", "*"}
+                ):
+                    return self._block(
+                        cursor, request_uuid, actor_id, action_key,
+                        "approval_authority_inactive",
+                    )
 
                 cursor.execute(
                     """

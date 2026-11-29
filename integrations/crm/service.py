@@ -38,6 +38,8 @@ class CRMRepository(Protocol):
 
     def get_lead(self, *, lead_id: str): ...
 
+    def metrics(self, *, owner_id: str | None = None) -> dict[str, int]: ...
+
     def update_lead(
         self,
         *,
@@ -117,6 +119,34 @@ class CRMLeadService:
             },
         )
         return leads
+
+    def metrics(self, *, actor: CRMActor) -> dict[str, int]:
+        """Return aggregate-only pipeline metrics within the actor's permitted record scope."""
+        self._require(actor, self._SUMMARY_ROLES)
+        owner_filter = (
+            actor.principal_id
+            if "SALES_REPRESENTATIVE" in actor.roles
+            and not (actor.roles & self._MANAGER_ROLES)
+            else None
+        )
+        metrics = self._repository.metrics(owner_id=owner_filter)
+        required = {"total", "needs_review", "in_progress", "qualified", "closed", "unassigned"}
+        if set(metrics) != required or any(
+            not isinstance(value, int) or isinstance(value, bool) or value < 0
+            for value in metrics.values()
+        ):
+            raise RuntimeError("crm_metrics_repository_contract_invalid")
+        if metrics["total"] != sum(
+            metrics[key] for key in ("needs_review", "in_progress", "qualified", "closed")
+        ):
+            raise RuntimeError("crm_metrics_status_totals_inconsistent")
+        self._audit.append(
+            event_id=str(uuid4()),
+            event_type="crm.metrics.viewed",
+            actor_id=actor.principal_id,
+            payload={"owner_filter": owner_filter, "total": metrics["total"]},
+        )
+        return metrics
 
     def get_lead(self, *, actor: CRMActor, lead_id: str):
         self._require(actor, self._DETAIL_ROLES)

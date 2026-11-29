@@ -772,6 +772,52 @@ class DecisionEngine:
                 policy_score,
             )
 
+        # Specific action thresholds take precedence over generic consensus bands.
+        if action is ActionType.CODE_GENERATION:
+            if confidence_score < 90 or risk_score > 25:
+                reasons.append("code_generation_threshold_requires_confidence_90_and_risk_25_or_lower")
+                return self._result(
+                    request, confidence_score, risk_score,
+                    Recommendation.CONSENSUS_REVIEW, False, True, False,
+                    approvals, len(votes), reasons, (), priority, policy_score
+                )
+            reasons.append("code_generation_requires_post_generation_validation")
+            return self._result(
+                request, confidence_score, risk_score,
+                Recommendation.EXECUTE_WITH_VALIDATION, True, True, False,
+                approvals, len(votes), reasons, (), priority, policy_score
+            )
+
+        if action is ActionType.DATABASE_MIGRATION:
+            if confidence_score < 97 or risk_score > 15:
+                reasons.append("database_migration_threshold_not_met")
+                return self._result(
+                    request, confidence_score, risk_score,
+                    Recommendation.CONSENSUS_REVIEW, False, True, False,
+                    approvals, len(votes), reasons, (), priority, policy_score
+                )
+            reasons.append("database_migration_requires_post_apply_verification")
+            return self._result(
+                request, confidence_score, risk_score,
+                Recommendation.EXECUTE_WITH_VALIDATION, True, True, False,
+                approvals, len(votes), reasons, (), priority, policy_score
+            )
+
+        if action is ActionType.INTERNAL_REPORT:
+            if confidence_score < 98 or risk_score > 10:
+                reasons.append("internal_report_requires_confidence_98_and_risk_10_or_lower")
+                return self._result(
+                    request, confidence_score, risk_score,
+                    Recommendation.CONSENSUS_REVIEW, False, True, False,
+                    approvals, len(votes), reasons, (), priority, policy_score
+                )
+            reasons.append("internal_report_prepared_for_validated_publication")
+            return self._result(
+                request, confidence_score, risk_score,
+                Recommendation.EXECUTE_WITH_VALIDATION, True, True, False,
+                approvals, len(votes), reasons, (), priority, policy_score
+            )
+
         if 80 <= confidence_score <= 89 and risk_score <= 50:
             if len(votes) != len(REVIEWER_ROLES):
                 reasons.append("complete_five_role_consensus_required")
@@ -819,25 +865,7 @@ class DecisionEngine:
                 policy_score,
             )
 
-        if action is ActionType.CODE_GENERATION:
-            if confidence_score >= 90 and risk_score <= 25:
-                recommendation = Recommendation.EXECUTE_WITH_VALIDATION
-                allowed = True
-                reasons.append("code_generation_requires_post_generation_validation")
-            else:
-                recommendation = Recommendation.CONSENSUS_REVIEW
-                allowed = False
-                reasons.append("code_generation_threshold_requires_confidence_90_and_risk_25_or_lower")
-        elif action is ActionType.INTERNAL_REPORT:
-            if confidence_score >= 98 and risk_score <= 10:
-                recommendation = Recommendation.EXECUTE_WITH_VALIDATION
-                allowed = True
-                reasons.append("internal_financial_or_operational_report_threshold_met")
-            else:
-                recommendation = Recommendation.CONSENSUS_REVIEW
-                allowed = False
-                reasons.append("internal_report_requires_confidence_98_and_risk_10_or_lower")
-        elif confidence_score >= 95 and risk_score <= 20:
+        if confidence_score >= 95 and risk_score <= 20:
             recommendation = Recommendation.EXECUTE
             allowed = True
         elif confidence_score >= 90 and risk_score <= 35:

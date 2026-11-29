@@ -44,7 +44,7 @@ FOR EACH ROW EXECUTE FUNCTION reject_authority_mutation();
 CREATE OR REPLACE FUNCTION validate_approval_authority() RETURNS trigger AS $$
 DECLARE
     grant_row governance_authority_grants%ROWTYPE;
-    revoked_at TIMESTAMPTZ;
+    v_revoked_at TIMESTAMPTZ;
 BEGIN
     IF NEW.authority_grant_id IS NULL THEN
         RAISE EXCEPTION 'trusted_authority_grant_required';
@@ -66,10 +66,10 @@ BEGIN
         RAISE EXCEPTION 'authority_not_valid_at_decision_time';
     END IF;
 
-    SELECT revoked_at INTO revoked_at
-      FROM governance_authority_revocations
-     WHERE authority_grant_id = NEW.authority_grant_id;
-    IF revoked_at IS NOT NULL AND revoked_at <= NEW.decided_at THEN
+    SELECT revocation.revoked_at INTO v_revoked_at
+      FROM governance_authority_revocations AS revocation
+     WHERE revocation.authority_grant_id = NEW.authority_grant_id;
+    IF v_revoked_at IS NOT NULL AND v_revoked_at <= NEW.decided_at THEN
         RAISE EXCEPTION 'authority_revoked_at_decision_time';
     END IF;
     IF NEW.requested_by = NEW.decided_by THEN

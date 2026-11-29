@@ -79,7 +79,7 @@ class DecisionLedger(Protocol):
         status: str,
         observations_reviewed: int,
         decisions_recorded: int,
-        work_items_created: int,
+        work_items_ensured: int,
         summary: dict[str, Any],
         actor_id: str = "system:autonomous-cycle",
     ) -> None: ...
@@ -105,7 +105,7 @@ class CycleResult:
     observations_reviewed: int
     decisions_recorded: int
     assumptions_recorded: int
-    work_items_created: int
+    work_items_ensured: int
     executions_completed: int
     failures: tuple[str, ...]
     status: str
@@ -176,7 +176,7 @@ class ContinuousCycleRunner:
 
         decisions_recorded = 0
         assumptions_recorded = 0
-        work_items_created = 0
+        work_items_ensured = 0
         executions_completed = 0
         failures: list[str] = []
         acknowledgements: list[tuple[str, str]] = []
@@ -193,7 +193,7 @@ class ContinuousCycleRunner:
 
                 for item in self._follow_up_items(observation, result):
                     self._ledger.create_work_item(**item)
-                    work_items_created += 1
+                    work_items_ensured += 1
 
                 if result.execute_allowed:
                     if self._executor is None:
@@ -209,7 +209,7 @@ class ContinuousCycleRunner:
                                 ),
                             )
                         )
-                        work_items_created += 1
+                        work_items_ensured += 1
                     else:
                         idempotency_key = sha256(
                             (
@@ -239,7 +239,7 @@ class ContinuousCycleRunner:
                                     ),
                                 )
                             )
-                            work_items_created += 1
+                            work_items_ensured += 1
 
                 acknowledgements.append(
                     (observation.observation_id, observation.request.decision_id)
@@ -259,7 +259,7 @@ class ContinuousCycleRunner:
             "observations_reviewed": len(observations),
             "decisions_recorded": decisions_recorded,
             "assumptions_recorded": assumptions_recorded,
-            "work_items_created": work_items_created,
+            "work_items_ensured": work_items_ensured,
             "executions_completed": executions_completed,
             "failed_observation_ids": [item.split(":", 1)[0] for item in failures],
             "scheduler_interval_minutes": 15,
@@ -292,7 +292,7 @@ class ContinuousCycleRunner:
             status=status,
             observations_reviewed=len(observations),
             decisions_recorded=decisions_recorded,
-            work_items_created=work_items_created,
+            work_items_ensured=work_items_ensured,
             summary=summary,
         )
         for observation_id, decision_id in acknowledgements:
@@ -311,7 +311,7 @@ class ContinuousCycleRunner:
             observations_reviewed=len(observations),
             decisions_recorded=decisions_recorded,
             assumptions_recorded=assumptions_recorded,
-            work_items_created=work_items_created,
+            work_items_ensured=work_items_ensured,
             executions_completed=executions_completed,
             failures=tuple(failures),
             status=final_status,

@@ -88,3 +88,53 @@ def connect_decision_database(
         close = getattr(credential, "close", None)
         if callable(close):
             close()
+
+
+def connect_event_ingress_database(
+    environ: Mapping[str, str] | None = None,
+    *,
+    connect_factory: Callable[..., Any] | None = None,
+    credential_factory: Callable[..., Any] | None = None,
+) -> Any:
+    """Connect to the isolated webhook receipt schema using password or managed identity."""
+    settings = os.environ if environ is None else environ
+    mode = settings.get("NEXORA_ENGINEERING_INGRESS_AUTH_MODE", "").strip().lower()
+    if mode == "password":
+        dsn = settings.get("NEXORA_ENGINEERING_INGRESS_DATABASE_URL", "").strip()
+        if not dsn:
+            raise RuntimeError("engineering_ingress_database_url_not_configured")
+        if connect_factory is None:
+            import psycopg
+
+            connect_factory = psycopg.connect
+        return connect_factory(dsn, connect_timeout=10)
+    if mode != "entra":
+        raise RuntimeError("engineering_ingress_auth_mode_must_be_explicit")
+
+    mapped = {
+        "NEXORA_DECISION_AUTH_MODE": "entra",
+        "NEXORA_DECISION_DATABASE_HOST": settings.get(
+            "NEXORA_ENGINEERING_INGRESS_DATABASE_HOST", ""
+        ),
+        "NEXORA_DECISION_DATABASE_PORT": settings.get(
+            "NEXORA_ENGINEERING_INGRESS_DATABASE_PORT", "5432"
+        ),
+        "NEXORA_DECISION_DATABASE_NAME": settings.get(
+            "NEXORA_ENGINEERING_INGRESS_DATABASE_NAME", ""
+        ),
+        "NEXORA_DECISION_DATABASE_USER": settings.get(
+            "NEXORA_ENGINEERING_INGRESS_DATABASE_USER", ""
+        ),
+        "NEXORA_DECISION_DATABASE_SSLROOTCERT": settings.get(
+            "NEXORA_ENGINEERING_INGRESS_DATABASE_SSLROOTCERT",
+            DEFAULT_CA_BUNDLE,
+        ),
+        "NEXORA_AZURE_MANAGED_IDENTITY_CLIENT_ID": settings.get(
+            "NEXORA_AZURE_MANAGED_IDENTITY_CLIENT_ID", ""
+        ),
+    }
+    return connect_decision_database(
+        mapped,
+        connect_factory=connect_factory,
+        credential_factory=credential_factory,
+    )

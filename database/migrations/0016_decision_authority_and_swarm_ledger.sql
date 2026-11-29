@@ -55,7 +55,7 @@ CREATE TABLE autonomous_cycle_runs (
     status TEXT NOT NULL CHECK (status IN ('completed', 'partial', 'failed')),
     observations_reviewed INTEGER NOT NULL CHECK (observations_reviewed >= 0),
     decisions_recorded INTEGER NOT NULL CHECK (decisions_recorded >= 0),
-    work_items_created INTEGER NOT NULL CHECK (work_items_created >= 0),
+    work_items_ensured INTEGER NOT NULL CHECK (work_items_ensured >= 0),
     summary JSONB NOT NULL CHECK (jsonb_typeof(summary) = 'object'),
     CHECK (completed_at >= started_at)
 );

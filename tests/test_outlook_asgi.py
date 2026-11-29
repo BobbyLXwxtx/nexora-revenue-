@@ -106,3 +106,14 @@ def test_outlook_api_requires_auth_and_has_no_send_route() -> None:
 
 def test_outlook_api_is_disabled_by_default() -> None:
     assert isinstance(create_app({}), OutlookDraftDisabledASGI)
+
+def test_outlook_rejects_shared_legacy_database_url() -> None:
+    import pytest
+
+    with pytest.raises(RuntimeError, match="NEXORA_OUTLOOK_DATABASE_URL"):
+        create_app(
+            {
+                "NEXORA_GRAPH_MAIL_ENABLED": "true",
+                "NEXORA_DATABASE_URL": "postgresql://shared@example.test/nexora",
+            }
+        )

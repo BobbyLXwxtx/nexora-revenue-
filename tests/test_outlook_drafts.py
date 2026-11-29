@@ -132,6 +132,7 @@ def request(service):
         actor=actor(),
         recipient="Customer@Example.test",
         purpose="requested_service_follow_up",
+        lead_id="00000000-0000-0000-0000-000000000001",
         template_key="service_follow_up",
         template_version="1.0.0",
         variables={"company": "Example HVAC", "first_name": "Taylor"},

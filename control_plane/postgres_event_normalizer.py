@@ -174,7 +174,7 @@ class PostgresExternalEventNormalizer:
                             event_id,
                             receipt_id,
                             "system:engineering-event-normalizer",
-                            f"work-item:{work_item_id}",
+                            source_ref,
                             policy_version_id,
                             receipt_digest,
                         ),

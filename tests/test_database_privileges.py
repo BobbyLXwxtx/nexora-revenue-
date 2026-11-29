@@ -18,6 +18,7 @@ def test_service_roles_are_non_login_and_non_admin() -> None:
         "nexora_crm_api",
         "nexora_email_draft_runtime",
         "nexora_readonly_analyst",
+        "nexora_decision_runtime",
     }
     with psycopg.connect(DSN) as connection:
         with connection.cursor() as cursor:
@@ -74,6 +75,17 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
             ("crm_leads", "UPDATE"): False,
             ("crm_follow_up_tasks", "SELECT"): True,
             ("audit_events", "INSERT"): False,
+        },
+        "nexora_decision_runtime": {
+            ("decision_evaluations", "SELECT"): True,
+            ("decision_evaluations", "INSERT"): True,
+            ("assumption_records", "INSERT"): True,
+            ("autonomous_cycle_runs", "INSERT"): True,
+            ("engineering_work_items", "INSERT"): True,
+            ("engineering_work_item_events", "INSERT"): True,
+            ("audit_events", "INSERT"): True,
+            ("crm_leads", "SELECT"): False,
+            ("crm_leads", "UPDATE"): False,
         },
     }
     with psycopg.connect(DSN) as connection:
@@ -157,6 +169,11 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                 "email_consent_revocations",
                 "email_suppression_records",
                 "email_draft_events",
+                "decision_evaluations",
+                "assumption_records",
+                "autonomous_cycle_runs",
+                "engineering_work_items",
+                "engineering_work_item_events",
             ]
             roles = [
                 "nexora_twilio_intake",
@@ -186,6 +203,7 @@ def test_service_roles_cannot_create_schema_objects() -> None:
                 "nexora_crm_api",
                 "nexora_email_draft_runtime",
                 "nexora_readonly_analyst",
+                "nexora_decision_runtime",
             ):
                 cursor.execute(
                     "SELECT has_schema_privilege(%s, 'public', 'CREATE')",

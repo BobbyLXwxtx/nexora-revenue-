@@ -200,6 +200,7 @@ class OutlookDraftService:
                 "purpose": purpose,
                 "template_key": template_key,
                 "template_version": template_version,
+                "consent_id": consent_id,
                 "variables": variables,
             },
             sort_keys=True,

@@ -142,7 +142,7 @@ def test_authenticated_receipt_becomes_deduplicated_review_task_only() -> None:
     receipt_id = str(uuid5(NAMESPACE_URL, f"nexora:github-delivery:{delivery_id}"))
     receipt_digest = hashlib.sha256(body).hexdigest()
     work_dedupe = hashlib.sha256(
-        f"github-external-receipt:{receipt_id}".encode("utf-8")
+        f"github-external-receipt:{receipt_id}".encode()
     ).hexdigest()
 
     with _connect_as(

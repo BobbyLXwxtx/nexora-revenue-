@@ -89,7 +89,10 @@ def test_asgi_rejects_repeated_form_fields() -> None:
             "path": "/webhooks/twilio/voice",
         },
         b"CallSid=CA1&CallSid=CA2",
-        [(b"content-type", b"application/x-www-form-urlencoded")],
+        [
+            (b"content-type", b"application/x-www-form-urlencoded"),
+            (b"x-twilio-signature", b"synthetic-invalid-signature"),
+        ],
     )
     assert sent[0]["status"] == 400
 

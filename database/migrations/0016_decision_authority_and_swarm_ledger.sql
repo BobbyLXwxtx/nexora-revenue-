@@ -177,6 +177,12 @@ BEGIN
         RAISE EXCEPTION 'invalid engineering work item transition: % -> %',
             v_current_state, NEW.to_state;
     END IF;
+
+    IF NEW.to_state IN ('approved', 'merged', 'completed', 'reverted', 'rejected')
+       AND NOT pg_has_role(session_user, 'nexora_engineering_approver', 'MEMBER') THEN
+        RAISE EXCEPTION
+            'engineering_work_item_final_transition_requires_independent_approver';
+    END IF;
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -185,15 +191,19 @@ CREATE TRIGGER engineering_work_item_transition_guard
 BEFORE INSERT ON engineering_work_item_events
 FOR EACH ROW EXECUTE FUNCTION validate_engineering_work_item_transition();
 
-DO $decision_role$
+DO $decision_roles$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_decision_runtime') THEN
         CREATE ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_engineering_approver') THEN
+        CREATE ROLE nexora_engineering_approver NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+    END IF;
 END
-$decision_role$;
+$decision_roles$;
 
 ALTER ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+ALTER ROLE nexora_engineering_approver NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 DO $decision_connect$
 BEGIN
     EXECUTE format(

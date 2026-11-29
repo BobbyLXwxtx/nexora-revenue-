@@ -1,6 +1,5 @@
 """Microsoft 365 / Outlook integration. Draft-only until separately authorized."""
 
-from integrations.microsoft365.entra import EntraClientCredentialTokenProvider
 from integrations.microsoft365.drafts import (
     ApprovedEmailTemplate,
     EmailDraftError,
@@ -9,6 +8,7 @@ from integrations.microsoft365.drafts import (
     EmailDraftResult,
     OutlookDraftService,
 )
+from integrations.microsoft365.entra import EntraClientCredentialTokenProvider
 from integrations.microsoft365.graph_mail import (
     GraphDraft,
     GraphMailError,

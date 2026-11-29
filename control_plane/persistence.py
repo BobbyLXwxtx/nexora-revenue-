@@ -136,3 +136,62 @@ class PostgresApprovalRepository:
                     ),
                 )
         return str(record_id)
+
+
+
+@dataclass(frozen=True, slots=True)
+class PersistedApproval:
+    approval_id: str
+    subject_type: str
+    subject_id: str
+    requested_by: str
+    decided_by: str
+    authority_grant_id: str
+    policy_version_id: str | None
+    decided_at: Any
+
+
+class PostgresApprovalReader:
+    """Reads immutable approvals only when their execution binding matches exactly."""
+
+    def __init__(self, connection: Any) -> None:
+        self._connection = connection
+
+    def get_approved_decision(
+        self,
+        *,
+        approval_id: str,
+        subject_type: str,
+        subject_id: str,
+        requested_by: str,
+    ) -> PersistedApproval | None:
+        if not all((approval_id, subject_type, subject_id, requested_by)):
+            raise ValueError("approval_lookup_fields_required")
+        with self._connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT approval_id, subject_type, subject_id, requested_by,
+                       decided_by, authority_grant_id, policy_version_id, decided_at
+                  FROM approval_decisions
+                 WHERE approval_id = %s
+                   AND subject_type = %s
+                   AND subject_id = %s
+                   AND requested_by = %s
+                   AND decision = 'approved'
+                   AND authority_grant_id IS NOT NULL
+                """,
+                (UUID(approval_id), subject_type, subject_id, requested_by),
+            )
+            row = cursor.fetchone()
+        if row is None:
+            return None
+        return PersistedApproval(
+            approval_id=str(row[0]),
+            subject_type=row[1],
+            subject_id=row[2],
+            requested_by=row[3],
+            decided_by=row[4],
+            authority_grant_id=str(row[5]),
+            policy_version_id=str(row[6]) if row[6] is not None else None,
+            decided_at=row[7],
+        )

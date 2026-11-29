@@ -13,7 +13,7 @@
     header{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:30px}
     .brand{display:flex;align-items:center;gap:13px}.mark{width:42px;height:42px;border:1px solid #45658f;border-radius:13px;display:grid;place-items:center;color:#a9ccff;font-weight:800;letter-spacing:-2px;background:#14243b}
     .eyebrow{font-size:11px;letter-spacing:.17em;text-transform:uppercase;color:#8ea4c3;font-weight:700}
-    h1{font-size:22px;letter-spacing:-.04em;margin:2px 0 0}.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    h1{font-size:22px;letter-spacing:-.04em;margin:2px 0 0}.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.auth-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.auth-status{font-size:11px;color:#9babc2}
     .pill{border:1px solid #34445f;border-radius:999px;padding:7px 11px;font-size:11px;color:#bdcbe0;background:#121b2d}
     .pill.warn{border-color:#765d30;color:#f1cf87;background:#2b2418}.pill.good{border-color:#285b4b;color:#8be0bd;background:#14291f}
     .intro{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:20px}.intro h2{font-size:clamp(25px,3vw,36px);letter-spacing:-.05em;margin:6px 0}.intro p{color:#9babc2;margin:0;max-width:700px;line-height:1.55;font-size:14px}
@@ -37,7 +37,7 @@
 <div class="shell">
   <header>
     <div class="brand"><div class="mark">NX</div><div><div class="eyebrow">NEXORA AI</div><h1>COMMAND</h1></div></div>
-    <div class="header-right"><span class="pill good">DEVELOPMENT</span><span class="pill warn">LIVE SYSTEMS DISABLED</span></div>
+    <div class="header-right"><span class="pill good">DEVELOPMENT</span><span class="pill warn">LIVE SYSTEMS DISABLED</span><div class="auth-actions"><span id="auth-status" class="auth-status" role="status">Checking Entra configuration…</span><button id="sign-in" class="action" type="button" hidden>Sign in with Microsoft</button><button id="sign-out" class="action" type="button" hidden>Sign out</button></div></div>
   </header>
   <section class="intro">
     <div><div class="eyebrow">Internal revenue operations</div><h2>Executive control dashboard</h2><p>Governed operating view of the NEXORA internal revenue platform. This build dashboard reports verified repository and CI state; an authenticated aggregate CRM metrics endpoint is implemented, but operational CRM metrics remain unavailable until a secured database and identity environment are connected.</p></div>

@@ -51,8 +51,12 @@ class ActionExecutionResult:
     summary: str
 
     def __post_init__(self) -> None:
+        if not isinstance(self.completed, bool) or not isinstance(self.evidence_ref, str):
+            raise ValueError("execution_result_fields_invalid")
         if self.completed and not self.evidence_ref:
             raise ValueError("completed_execution_requires_evidence")
+        if not isinstance(self.summary, str):
+            raise ValueError("execution_summary_must_be_text")
 
 
 class CycleSource(Protocol):
@@ -220,11 +224,18 @@ class ContinuousCycleRunner:
                                 + observation.request.artifact_digest
                             ).encode("utf-8")
                         ).hexdigest()
-                        execution = self._executor.execute(
-                            request=observation.request,
-                            result=result,
-                            idempotency_key=idempotency_key,
-                        )
+                        try:
+                            execution = self._executor.execute(
+                                request=observation.request,
+                                result=result,
+                                idempotency_key=idempotency_key,
+                            )
+                        except Exception as exc:
+                            execution = ActionExecutionResult(
+                                completed=False,
+                                evidence_ref="",
+                                summary=f"executor_exception:{type(exc).__name__}",
+                            )
                         if execution.completed:
                             executions_completed += 1
                         else:
@@ -234,8 +245,9 @@ class ContinuousCycleRunner:
                                     result,
                                     "execution_reconciliation",
                                     "Reconcile an incomplete or ambiguous engineering action",
-                                    execution.summary or (
-                                        "The execution adapter did not confirm completion."
+                                    (
+                                        "External execution was not confirmed. Reconcile "
+                                        "using the idempotency key and trusted source-system evidence."
                                     ),
                                 )
                             )

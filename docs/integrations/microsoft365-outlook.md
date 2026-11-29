@@ -23,7 +23,7 @@ Only approved, checksum-verified templates can be rendered. Variables must match
 
 Draft creation also requires a current consent record for the specific recipient and purpose and a negative suppression check. A caller's inbound enquiry is not automatically converted into marketing consent. Consent revocations and suppression entries are append-only.
 
-The outbox reserves each idempotency key before calling Graph. It revalidates the exact consent ID, purpose, active approved template, and suppression state inside the reservation transaction. PostgreSQL advisory locks serialize draft reservation against consent revocation and suppression inserts for the same recipient. A replay returns the existing draft ID when known. A pending or ambiguous request is not automatically retried. Timeouts, server errors, or a failure to persist the returned Graph ID move the request to `reconciliation_required`; staff must reconcile the mailbox Drafts folder before any retry. This avoids duplicate drafts and avoids claiming an uncertain operation succeeded.
+The Outlook runtime uses its dedicated `NEXORA_OUTLOOK_DATABASE_URL` identity; it must not share the Twilio intake or CRM API credentials. The database role is restricted to approved template/consent/suppression reads and governed draft-outbox operations. The outbox reserves each idempotency key before calling Graph. It revalidates the exact consent ID, purpose, active approved template, and suppression state inside the reservation transaction. PostgreSQL advisory locks serialize draft reservation against consent revocation and suppression inserts for the same recipient. A replay returns the existing draft ID when known. A pending or ambiguous request is not automatically retried. Timeouts, server errors, or a failure to persist the returned Graph ID move the request to `reconciliation_required`; staff must reconcile the mailbox Drafts folder before any retry. This avoids duplicate drafts and avoids claiming an uncertain operation succeeded.
 
 ## Entra and mailbox prerequisites
 
@@ -33,7 +33,7 @@ Before enabling:
 2. Grant only the required Graph permission for draft creation (`Mail.ReadWrite`); do not grant `Mail.Send`.
 3. Restrict the application to the dedicated NEXORA mailbox using the tenant's approved Exchange mailbox access controls.
 4. Store tenant ID, client ID, and client secret/certificate in a secret manager. No credentials belong in source control or `.env.example`.
-5. Establish the immutable template registry, consent capture process, revocation process, suppression management, and draft outbox migrations in the target database.
+5. Configure the dedicated `NEXORA_OUTLOOK_DATABASE_URL` role and verify its negative privileges. Establish the immutable template registry, consent capture process, revocation process, suppression management, and draft outbox migrations in the target database.
 6. Complete CASL and Alberta privacy review, test with synthetic/internal addresses, and separately approve operational activation.
 
 The client-credential token provider requests the Graph `.default` scope. Actual granted permissions are controlled by Entra admin consent and tenant policy. No mailbox or tenant is assumed to exist.

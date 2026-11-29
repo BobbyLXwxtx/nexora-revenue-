@@ -53,10 +53,8 @@ def create_app(environ: Mapping[str, str] | None = None):
 
     @contextmanager
     def receipt_scope() -> Iterator:
+        from integrations.engineering.github_webhooks import PostgresGitHubReceiptRepository
         from integrations.shared.postgres_connection import connect_event_ingress_database
-        from integrations.engineering.github_webhooks import (
-            PostgresGitHubReceiptRepository,
-        )
 
         connection = connect_event_ingress_database(settings)
         with connection:

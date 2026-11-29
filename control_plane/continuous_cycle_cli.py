@@ -14,6 +14,7 @@ from dataclasses import asdict
 from control_plane.continuous_cycle import ContinuousCycleRunner
 from control_plane.postgres_decisions import PostgresDecisionLedger
 from control_plane.postgres_observations import PostgresEngineeringObservationSource
+from control_plane.postgres_event_normalizer import PostgresExternalEventNormalizer
 
 
 def main() -> int:
@@ -44,6 +45,9 @@ def main() -> int:
         with connection:
             source = PostgresEngineeringObservationSource(connection)
             ledger = PostgresDecisionLedger(connection)
+            normalized_receipts = PostgresExternalEventNormalizer(
+                connection
+            ).process_pending(limit=limit)
             result = ContinuousCycleRunner(
                 source=source,
                 ledger=ledger,
@@ -51,6 +55,7 @@ def main() -> int:
             ).run_once(trigger_source=trigger)
             payload = asdict(result)
             payload["failures"] = list(result.failures)
+        payload["external_receipts_normalized"] = normalized_receipts
         # Emit success only after the connection context has committed the cycle,
         # event acknowledgements, audit records and backlog changes.
         print(json.dumps(payload, sort_keys=True, separators=(",", ":")))

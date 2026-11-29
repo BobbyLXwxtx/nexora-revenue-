@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import pytest
 
@@ -139,12 +139,7 @@ def test_authenticated_receipt_becomes_deduplicated_review_task_only() -> None:
         receipt_repository = PostgresGitHubReceiptRepository(ingress_connection)
         assert receipt_repository.record(event=event, raw_body=body) is True
 
-    receipt_id = str(
-        __import__("uuid").uuid5(
-            __import__("uuid").NAMESPACE_URL,
-            f"nexora:github-delivery:{delivery_id}",
-        )
-    )
+    receipt_id = str(uuid5(NAMESPACE_URL, f"nexora:github-delivery:{delivery_id}"))
     receipt_digest = hashlib.sha256(body).hexdigest()
     work_dedupe = hashlib.sha256(
         f"github-external-receipt:{receipt_id}".encode("utf-8")
@@ -207,8 +202,6 @@ def test_authenticated_receipt_becomes_deduplicated_review_task_only() -> None:
 
 
 def test_external_receipt_normalizer_keeps_receipts_pending_without_active_policy() -> None:
-    import psycopg
-
     delivery_id = str(uuid4())
     body = json.dumps({"synthetic": "no-active-policy"}).encode()
     event = GitHubEngineeringEvent(

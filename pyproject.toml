@@ -14,7 +14,7 @@ dev = ["pytest>=8.0,<9", "ruff>=0.6,<1"]
 postgres = ["psycopg[binary]>=3.2,<4"]
 
 [tool.setuptools.packages.find]
-include = ["control_plane*"]
+include = ["control_plane*", "integrations*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

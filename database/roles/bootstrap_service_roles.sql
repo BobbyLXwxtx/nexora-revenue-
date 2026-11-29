@@ -98,7 +98,8 @@ GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq TO
 
 -- Decision runtime can append decision, assumption, cycle, work-item and audit records only.
 GRANT SELECT, INSERT ON decision_evaluations, assumption_records,
-    autonomous_cycle_runs, engineering_work_items, engineering_work_item_events
+    autonomous_cycle_runs, engineering_work_items, engineering_work_item_events,
+    engineering_observations, engineering_observation_events
     TO nexora_decision_runtime;
 GRANT SELECT, INSERT ON audit_events TO nexora_decision_runtime;
 GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq

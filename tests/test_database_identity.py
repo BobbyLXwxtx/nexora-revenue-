@@ -112,6 +112,7 @@ def test_database_identity_rejects_unknown_expected_role():
     else:
         raise AssertionError("unknown service roles must be rejected")
 
+
 def test_database_identity_rejects_non_inherited_service_role():
     connection = FakeConnection(valid_row(usable=[]))
     try:

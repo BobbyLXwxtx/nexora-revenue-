@@ -27,14 +27,4 @@ CREATE TRIGGER execution_requests_guard_update
 BEFORE UPDATE ON execution_requests
 FOR EACH ROW EXECUTE FUNCTION guard_execution_request_update();
 
-CREATE OR REPLACE FUNCTION reject_execution_result_mutation() RETURNS trigger AS $$
-BEGIN
-    RAISE EXCEPTION 'execution_results is append-only';
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER execution_results_no_update_delete
-BEFORE UPDATE OR DELETE ON execution_results
-FOR EACH ROW EXECUTE FUNCTION reject_execution_result_mutation();
-
 CREATE INDEX idx_execution_approval ON execution_requests (approval_id);

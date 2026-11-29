@@ -20,7 +20,7 @@ class NEXORAASGI:
         if path == "/crm/email-drafts":
             await self._outlook_app(scope, receive, send)
             return
-        if path == "/crm/leads" or path.startswith("/crm/leads/"):
+        if path in {"/crm/leads", "/crm/metrics"} or path.startswith("/crm/leads/"):
             await self._crm_app(scope, receive, send)
             return
         if path.startswith("/webhooks/twilio/"):

@@ -22,8 +22,10 @@ class FakeRepository:
     def __init__(self) -> None:
         self.lead = Lead(Summary(owner_id="rep-1"))
         self.updates: list[dict[str, object]] = []
+        self.list_queries: list[dict[str, object]] = []
 
     def list_leads(self, **kwargs):
+        self.list_queries.append(kwargs)
         return [self.lead]
 
     def get_lead(self, *, lead_id: str):
@@ -60,6 +62,8 @@ def test_sales_rep_can_read_and_update_only_assigned_leads() -> None:
     service = CRMLeadService(repository, audit)
     rep = actor("rep-1", "SALES_REPRESENTATIVE")
     assert service.get_lead(actor=rep, lead_id="lead-1") is repository.lead
+    assert service.list_leads(actor=rep) == [repository.lead]
+    assert repository.list_queries[-1]["owner_id"] == "rep-1"
     assert service.update_lead(
         actor=rep, lead_id="lead-1", expected_version=1, status="in_progress"
     ) == "updated"

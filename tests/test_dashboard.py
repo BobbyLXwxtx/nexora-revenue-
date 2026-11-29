@@ -9,3 +9,7 @@ def test_executive_dashboard_is_static_and_discloses_unavailable_live_data() -> 
     assert "No Azure resources provisioned" in dashboard
     assert "No customer records" in dashboard
     assert "payments" in dashboard.lower()
+    assert 'data-view="crm"' in dashboard
+    assert 'fetch("/api/crm/metrics"' in dashboard
+    assert "Authentication required" in dashboard
+    assert "No fallback figures" in dashboard

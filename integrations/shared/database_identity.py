@@ -49,8 +49,8 @@ def verify_database_identity(connection: Any, *, expected_service_role: str) -> 
                    login.rolbypassrls,
                    ARRAY(
                        SELECT role_name
-                         FROM unnest(%s::text[]) AS role_name
-                        WHERE pg_has_role(session_user, role_name, 'MEMBER')
+                         FROM unnest(%s::text[]) AS service_role(role_name)
+                        WHERE pg_has_role(session_user, service_role.role_name, 'MEMBER')
                         ORDER BY role_name
                    )
               FROM pg_roles AS login

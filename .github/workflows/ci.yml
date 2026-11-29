@@ -47,6 +47,7 @@ jobs:
 
           project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
           requirements = set(project.get("dependencies", []))
+          requirements.add("pip-audit>=2.7,<3")
           for group in project.get("optional-dependencies", {}).values():
               requirements.update(group)
           Path("/tmp/nexora-audit-requirements.txt").write_text(

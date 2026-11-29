@@ -61,6 +61,13 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
         },
         "nexora_email_draft_runtime": {
             ("approved_email_templates", "SELECT"): True,
+            ("policy_versions", "SELECT"): True,
+            ("policy_version_activations", "SELECT"): True,
+            ("approval_decisions", "SELECT"): True,
+            ("policy_versions", "INSERT"): False,
+            ("policy_versions", "UPDATE"): False,
+            ("policy_version_activations", "INSERT"): False,
+            ("approval_decisions", "INSERT"): False,
             ("email_consent_records", "SELECT"): True,
             ("email_draft_outbox", "SELECT"): True,
             ("email_draft_outbox", "INSERT"): False,
@@ -209,6 +216,7 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
 
             immutable = [
                 "policy_versions",
+                "policy_version_activations",
                 "approval_decisions",
                 "governance_authority_grants",
                 "governance_authority_revocations",

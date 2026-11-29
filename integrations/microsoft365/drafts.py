@@ -7,7 +7,8 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import Protocol
+
 import httpx
 
 from integrations.crm.service import CRMActor
@@ -48,18 +49,19 @@ class ApprovedEmailTemplate:
     def render(self, variables: dict[str, str]) -> tuple[str, str]:
         if self.status != "approved" or self.calculate_checksum() != self.checksum_sha256:
             raise ValueError("approved_email_template_invalid_or_drifted")
-        placeholders = set(
-            re.findall(r"\{\{([a-z][a-z0-9_]*)\}\}", self.subject_template + self.body_template)
-        )
+        combined = self.subject_template + self.body_template
+        placeholders = set(re.findall(r"\{\{([a-z][a-z0-9_]*)\}\}", combined))
         if not placeholders.issubset(self.allowed_variables):
             raise ValueError("email_template_variables_not_approved")
         if set(variables) != placeholders:
             raise ValueError("email_template_variable_set_mismatch")
-        for key, value in variables.items():
+        for value in variables.values():
             if not isinstance(value, str) or len(value) > 500:
                 raise ValueError("email_template_variable_value_invalid")
         subject = self._render_text(self.subject_template, variables)
         body = self._render_text(self.body_template, variables)
+        if "{{" in subject or "}}" in subject or "{{" in body or "}}" in body:
+            raise ValueError("email_template_placeholder_unresolved")
         if not subject or len(subject) > 200 or "\r" in subject or "\n" in subject:
             raise ValueError("email_subject_invalid")
         if not body or len(body) > 8000:
@@ -101,7 +103,9 @@ class EmailDraftReconciliationRequired(EmailDraftError):
 
 
 class TemplateRepository(Protocol):
-    def get_approved_template(self, *, template_key: str, version: str) -> ApprovedEmailTemplate: ...
+    def get_approved_template(
+        self, *, template_key: str, version: str
+    ) -> ApprovedEmailTemplate: ...
 
 
 class ConsentRepository(Protocol):
@@ -176,15 +180,19 @@ class OutlookDraftService:
             raise ValueError("email_recipient_invalid")
         if not purpose or not idempotency_key or len(idempotency_key) > 128:
             raise ValueError("email_draft_request_identity_invalid")
+
         template = self._templates.get_approved_template(
             template_key=template_key, version=template_version
         )
+        if template.template_key != template_key or template.version != template_version:
+            raise ValueError("approved_email_template_identity_mismatch")
         subject, body = template.render(variables)
-        if template.template_key != template_key or template.version != template_version:\n            raise ValueError("approved_email_template_identity_mismatch")\n        if self._consent.is_suppressed(recipient=normalized_recipient):
+        if self._consent.is_suppressed(recipient=normalized_recipient):
             raise EmailDraftError("recipient_suppressed")
         consent_id = self._consent.require_current_consent(
             recipient=normalized_recipient, purpose=purpose
         )
+
         canonical = json.dumps(
             {
                 "recipient": normalized_recipient,
@@ -197,7 +205,9 @@ class OutlookDraftService:
             separators=(",", ":"),
             ensure_ascii=False,
         ).encode("utf-8")
-        fingerprint = self._fingerprinter.fingerprint(value=canonical)
+        fingerprint = self._fingerprinter.fingerprint(
+            value=b"email-draft-request\0" + canonical
+        )
         reservation = self._outbox.reserve(
             idempotency_key=idempotency_key,
             request_fingerprint=fingerprint,
@@ -208,7 +218,9 @@ class OutlookDraftService:
         )
         if reservation.status == "created" and reservation.graph_message_id:
             return EmailDraftResult("created", reservation.graph_message_id, None)
-        if reservation.status in {"pending", "reconciliation_required"}:
+        if reservation.status == "pending":
+            raise EmailDraftInProgress("email_draft_already_in_progress")
+        if reservation.status == "reconciliation_required":
             raise EmailDraftReconciliationRequired("email_draft_requires_reconciliation")
         if reservation.status == "failed":
             raise EmailDraftError("email_draft_request_previously_failed")

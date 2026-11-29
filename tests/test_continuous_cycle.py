@@ -216,6 +216,85 @@ def test_cycle_acknowledges_only_after_persistence_succeeds() -> None:
     assert ledger.cycles[0]["status"] == "failed"
 
 
+def test_cycle_identity_is_stable_for_same_batch_and_result() -> None:
+    request = build_request(include_data_gate=False)
+    observation = CycleObservation(
+        observation_id="event-replay",
+        source_ref="engineering-event:story-replay",
+        request=request,
+    )
+    source, ledger = FakeSource([observation]), FakeLedger()
+    runner = ContinuousCycleRunner(source=source, ledger=ledger)
+    first = runner.run_once()
+    second = runner.run_once()
+    assert first.cycle_id == second.cycle_id
+    assert first.status == second.status == "completed"
+    assert first.work_items_ensured == second.work_items_ensured == 1
+
+
+def test_observation_acknowledgement_occurs_after_cycle_persistence() -> None:
+    class AckSource(FakeSource):
+        def __init__(self, observations):
+            super().__init__(observations)
+            self.failed_once = False
+
+        def acknowledge(self, *, observation_id, decision_id):
+            if not self.failed_once:
+                self.failed_once = True
+                raise RuntimeError("source unavailable")
+            super().acknowledge(
+                observation_id=observation_id,
+                decision_id=decision_id,
+            )
+
+    request = build_request(include_data_gate=False)
+    observation = CycleObservation(
+        observation_id="event-ack",
+        source_ref="engineering-event:story-ack",
+        request=request,
+    )
+    source, ledger = AckSource([observation]), FakeLedger()
+    runner = ContinuousCycleRunner(source=source, ledger=ledger)
+    first = runner.run_once()
+    assert first.status == "partial"
+    assert first.failures == ("event-ack:acknowledgement_RuntimeError",)
+    assert source.acknowledged == []
+    second = runner.run_once()
+    assert second.status == "completed"
+    assert second.cycle_id == first.cycle_id
+    assert source.acknowledged == [("event-ack", request.decision_id)]
+
+
+def test_assumption_with_unapproved_source_cannot_enter_cycle() -> None:
+    from control_plane.assumptions import AssumptionRecord
+
+    request = build_request()
+    valid = AssumptionRecord.create(
+        decision_id=request.decision_id,
+        topic="a layout detail",
+        scope="ui_layout",
+        reason="A small implementation choice is not specified.",
+        decision="Reuse the existing approved spacing token.",
+        source_ref="approved:design-system:v1",
+        confidence_score=91,
+        policy_version_id=POLICY,
+        artifact_digest=DIGEST,
+        created_by="design-agent",
+    )
+    object.__setattr__(valid, "source_ref", "unverified:free-text")
+    try:
+        CycleObservation(
+            observation_id="event-unapproved-assumption",
+            source_ref="engineering-event:story-unapproved",
+            request=request,
+            assumptions=(valid,),
+        )
+    except ValueError as exc:
+        assert "approved_internal_evidence" in str(exc)
+    else:
+        raise AssertionError("unapproved assumption source must be rejected")
+
+
 def test_oversized_observation_batch_fails_closed() -> None:
     request = build_request()
     observations = [

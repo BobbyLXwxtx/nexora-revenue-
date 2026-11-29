@@ -95,12 +95,15 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
     with psycopg.connect(DSN) as connection:
         with connection.cursor() as cursor:
             allowed_columns = [
+                ("nexora_twilio_intake", "crm_leads", "lead_id", "INSERT"),
+                ("nexora_twilio_intake", "crm_leads", "provenance", "INSERT"),
                 ("nexora_crm_api", "crm_leads", "status", "UPDATE"),
                 ("nexora_crm_api", "crm_leads", "owner_id", "UPDATE"),
                 ("nexora_crm_api", "crm_leads", "version", "UPDATE"),
                 ("nexora_email_draft_runtime", "email_draft_outbox", "status", "UPDATE"),
                 ("nexora_email_draft_runtime", "email_draft_outbox", "graph_message_id", "UPDATE"),
                 ("nexora_email_draft_runtime", "email_draft_outbox", "updated_at", "UPDATE"),
+                ("nexora_email_draft_runtime", "email_draft_outbox", "requested_by", "INSERT"),
                 ("nexora_email_draft_runtime", "crm_leads", "lead_id", "SELECT"),
                 ("nexora_email_draft_runtime", "crm_leads", "owner_id", "SELECT"),
             ]
@@ -116,6 +119,10 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
             forbidden = [
                 ("nexora_twilio_intake", "crm_leads", "caller_e164_ciphertext", "SELECT"),
                 ("nexora_twilio_intake", "crm_leads", "status", "UPDATE"),
+                ("nexora_twilio_intake", "crm_leads", "status", "INSERT"),
+                ("nexora_twilio_intake", "crm_leads", "contact_permission_status", "INSERT"),
+                ("nexora_email_draft_runtime", "email_draft_outbox", "status", "INSERT"),
+                ("nexora_email_draft_runtime", "email_draft_outbox", "graph_message_id", "INSERT"),
                 ("nexora_crm_api", "crm_leads", "caller_e164_ciphertext", "UPDATE"),
                 ("nexora_crm_api", "crm_leads", "contact_permission_status", "UPDATE"),
                 ("nexora_email_draft_runtime", "email_draft_outbox", "idempotency_key", "UPDATE"),

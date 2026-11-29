@@ -150,7 +150,16 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                     "SELECT has_column_privilege(%s, %s, %s, %s)",
                     (role, table, column, privilege),
                 )
-                assert cursor.fetchone()[0] is False, (
+                assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_table_privilege('nexora_engineering_approver', "
+                "'engineering_work_item_events', 'INSERT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_schema_privilege('nexora_engineering_approver', 'public', 'CREATE')"
+            )
+            assert cursor.fetchone()[0] is False, (
                     f"{role} unexpectedly has {privilege} on {table}.{column}"
                 )
 

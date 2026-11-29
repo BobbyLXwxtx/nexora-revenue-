@@ -10,6 +10,16 @@ services:
       NEXORA_GRAPH_MAIL_ENABLED: "false"
     expose:
       - "8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; connection = socket.create_connection(('127.0.0.1', 8000), 2); connection.close()"
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
     networks:
       - nexora-internal
     restart: unless-stopped
@@ -26,7 +36,8 @@ services:
       context: .
       dockerfile: deploy/proxy/Dockerfile
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080"
     networks:

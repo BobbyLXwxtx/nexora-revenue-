@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, dataclass, is_dataclass
 from datetime import datetime
 from enum import Enum
 from typing import Any
@@ -24,6 +24,24 @@ def _json_value(value: Any) -> Any:
     if isinstance(value, (set, frozenset)):
         return sorted(_json_value(item) for item in value)
     return value
+
+
+@dataclass(frozen=True, slots=True)
+class EngineeringWorkItem:
+    work_item_id: str
+    work_type: str
+    title: str
+    description: str
+    source_ref: str
+    decision_id: str | None
+    policy_version_id: str
+    artifact_digest: str
+    priority_score: float
+    confidence_score: int
+    risk_score: int
+    current_state: str
+    last_actor_id: str | None
+    created_at: datetime
 
 
 class PostgresDecisionLedger:
@@ -390,6 +408,160 @@ class PostgresDecisionLedger:
                 },
             )
         return work_item_id, True
+
+    def list_work_items(
+        self,
+        *,
+        states: tuple[str, ...] = (
+            "queued", "triaged", "approved", "in_progress",
+            "validating", "review", "blocked",
+        ),
+        limit: int = 50,
+    ) -> tuple[EngineeringWorkItem, ...]:
+        allowed_states = {
+            "queued", "triaged", "approved", "in_progress",
+            "validating", "review", "blocked", "merged",
+            "completed", "reverted", "rejected",
+        }
+        if (
+            not states
+            or len(states) != len(set(states))
+            or not set(states).issubset(allowed_states)
+        ):
+            raise ValueError("engineering_work_item_states_invalid")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("engineering_work_item_limit_invalid")
+
+        with self._connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT wi.work_item_id, wi.work_type, wi.title, wi.description,
+                       wi.source_ref, wi.decision_id, wi.policy_version_id,
+                       wi.artifact_digest, wi.priority_score, wi.confidence_score,
+                       wi.risk_score, COALESCE(latest.to_state, 'queued'),
+                       latest.actor_id, wi.created_at
+                  FROM engineering_work_items AS wi
+                  LEFT JOIN LATERAL (
+                      SELECT event.to_state, event.actor_id
+                        FROM engineering_work_item_events AS event
+                       WHERE event.work_item_id = wi.work_item_id
+                       ORDER BY event.created_at DESC, event.event_id DESC
+                       LIMIT 1
+                  ) AS latest ON TRUE
+                 WHERE COALESCE(latest.to_state, 'queued') = ANY(%s)
+                 ORDER BY wi.priority_score DESC, wi.created_at ASC
+                 LIMIT %s
+                """,
+                (list(states), limit),
+            )
+            rows = cursor.fetchall()
+        return tuple(
+            EngineeringWorkItem(
+                work_item_id=str(row[0]),
+                work_type=row[1],
+                title=row[2],
+                description=row[3],
+                source_ref=row[4],
+                decision_id=str(row[5]) if row[5] is not None else None,
+                policy_version_id=row[6],
+                artifact_digest=row[7],
+                priority_score=float(row[8]),
+                confidence_score=row[9],
+                risk_score=row[10],
+                current_state=row[11],
+                last_actor_id=row[12],
+                created_at=row[13],
+            )
+            for row in rows
+        )
+
+    def claim_next_work_item(
+        self,
+        *,
+        worker_id: str,
+        evidence_ref: str,
+    ) -> EngineeringWorkItem | None:
+        """Atomically claim the highest-priority queued task for a worker.
+
+        Claims only move queued -> triaged. This method grants no review, merge,
+        approval, completion or production authority.
+        """
+        if not worker_id.startswith("agent:") or len(worker_id) > 128:
+            raise ValueError("engineering_worker_identity_invalid")
+        if (
+            not evidence_ref.startswith("engineering-cycle:")
+            or len(evidence_ref) > 512
+        ):
+            raise ValueError("engineering_claim_evidence_reference_invalid")
+
+        with self._connection.transaction():
+            with self._connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT wi.work_item_id, wi.work_type, wi.title, wi.description,
+                           wi.source_ref, wi.decision_id, wi.policy_version_id,
+                           wi.artifact_digest, wi.priority_score, wi.confidence_score,
+                           wi.risk_score, wi.created_at
+                      FROM engineering_work_items AS wi
+                      LEFT JOIN LATERAL (
+                          SELECT event.to_state
+                            FROM engineering_work_item_events AS event
+                           WHERE event.work_item_id = wi.work_item_id
+                           ORDER BY event.created_at DESC, event.event_id DESC
+                           LIMIT 1
+                      ) AS latest ON TRUE
+                     WHERE COALESCE(latest.to_state, 'queued') = 'queued'
+                     ORDER BY wi.priority_score DESC, wi.created_at ASC
+                     LIMIT 1
+                     FOR UPDATE OF wi SKIP LOCKED
+                    """
+                )
+                row = cursor.fetchone()
+                if row is None:
+                    return None
+                work_item_id = row[0]
+                cursor.execute(
+                    """
+                    INSERT INTO engineering_work_item_events
+                        (event_id, work_item_id, from_state, to_state, actor_id,
+                         evidence_ref, policy_version_id, artifact_digest)
+                    VALUES (%s, %s, 'queued', 'triaged', %s, %s, %s, %s)
+                    """,
+                    (
+                        uuid4(),
+                        work_item_id,
+                        worker_id,
+                        evidence_ref,
+                        row[6],
+                        row[7],
+                    ),
+                )
+            self._audit.append(
+                event_id=str(uuid4()),
+                event_type="engineering.work_item.claimed",
+                actor_id=worker_id,
+                payload={
+                    "work_item_id": str(work_item_id),
+                    "evidence_ref": evidence_ref,
+                    "policy_version_id": row[6],
+                },
+            )
+        return EngineeringWorkItem(
+            work_item_id=str(row[0]),
+            work_type=row[1],
+            title=row[2],
+            description=row[3],
+            source_ref=row[4],
+            decision_id=str(row[5]) if row[5] is not None else None,
+            policy_version_id=row[6],
+            artifact_digest=row[7],
+            priority_score=float(row[8]),
+            confidence_score=row[9],
+            risk_score=row[10],
+            current_state="triaged",
+            last_actor_id=worker_id,
+            created_at=row[11],
+        )
 
     def record_work_item_transition(
         self,

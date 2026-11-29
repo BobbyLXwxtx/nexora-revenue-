@@ -194,6 +194,12 @@ class GateEvidence:
     def __post_init__(self) -> None:
         if not self.name or not self.policy_version_id or not self.artifact_digest:
             raise ValueError("gate_identity_and_version_required")
+        if not isinstance(self.status, GateStatus):
+            raise ValueError("gate_status_must_be_registered_value")
+        if len(self.artifact_digest) != 64 or any(
+            char not in "0123456789abcdef" for char in self.artifact_digest
+        ):
+            raise ValueError("gate_artifact_digest_must_be_sha256")
         if self.status is GateStatus.PASS and not (self.evidence_ref and self.validator_id):
             raise ValueError("passed_gate_requires_evidence_and_validator")
         if self.status is GateStatus.MISSING and (self.evidence_ref or self.validator_id):
@@ -236,6 +242,24 @@ class DecisionRequest:
             (self.decision_id, self.requester_id, self.policy_version_id, self.artifact_digest)
         ):
             raise ValueError("decision_identity_and_version_required")
+        if not isinstance(self.action, ActionType) or not isinstance(
+            self.environment, TargetEnvironment
+        ):
+            raise ValueError("decision_action_and_environment_must_be_registered_values")
+        if len(self.artifact_digest) != 64 or any(
+            char not in "0123456789abcdef" for char in self.artifact_digest
+        ):
+            raise ValueError("decision_artifact_digest_must_be_sha256")
+        for flag in (
+            self.missing_requirements,
+            self.missing_tests,
+            self.missing_documentation,
+            self.new_domain_logic,
+            self.high_complexity,
+            self.failed_validation,
+        ):
+            if not isinstance(flag, bool):
+                raise ValueError("decision_penalty_flags_must_be_boolean")
         _score(self.impact_score, "impact_score")
         _score(self.cost_score, "cost_score")
         names = [gate.name for gate in self.gates]

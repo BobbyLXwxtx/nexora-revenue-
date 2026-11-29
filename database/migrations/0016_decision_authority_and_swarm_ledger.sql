@@ -1,0 +1,202 @@
+-- Append-only decision authority, assumption, cycle, and self-healing backlog records.
+-- Confidence and consensus are advisory inputs; this schema grants no execution authority.
+
+CREATE TABLE decision_evaluations (
+    decision_id UUID PRIMARY KEY,
+    requester_id TEXT NOT NULL,
+    action_key TEXT NOT NULL,
+    target_environment TEXT NOT NULL,
+    policy_version_id TEXT NOT NULL,
+    artifact_digest CHAR(64) NOT NULL CHECK (artifact_digest ~ '^[0-9a-f]{64}$'),
+    confidence_score SMALLINT NOT NULL CHECK (confidence_score BETWEEN 0 AND 100),
+    risk_score SMALLINT NOT NULL CHECK (risk_score BETWEEN 0 AND 100),
+    impact_score SMALLINT NOT NULL CHECK (impact_score BETWEEN 0 AND 100),
+    cost_score SMALLINT NOT NULL CHECK (cost_score BETWEEN 0 AND 100),
+    policy_compliance_score SMALLINT NOT NULL CHECK (policy_compliance_score IN (0, 100)),
+    recommendation TEXT NOT NULL,
+    execute_allowed BOOLEAN NOT NULL,
+    result_snapshot JSONB NOT NULL CHECK (jsonb_typeof(result_snapshot) = 'object'),
+    request_snapshot JSONB NOT NULL CHECK (jsonb_typeof(request_snapshot) = 'object'),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE INDEX decision_evaluations_created_at_idx
+    ON decision_evaluations (created_at DESC);
+CREATE INDEX decision_evaluations_policy_version_idx
+    ON decision_evaluations (policy_version_id, created_at DESC);
+
+CREATE TABLE assumption_records (
+    assumption_id UUID PRIMARY KEY,
+    decision_id UUID NOT NULL REFERENCES decision_evaluations (decision_id),
+    topic TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    decision_text TEXT NOT NULL,
+    source_ref TEXT NOT NULL,
+    confidence_score SMALLINT NOT NULL CHECK (confidence_score BETWEEN 0 AND 100),
+    policy_version_id TEXT NOT NULL,
+    artifact_digest CHAR(64) NOT NULL CHECK (artifact_digest ~ '^[0-9a-f]{64}$'),
+    created_by TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX assumption_records_decision_idx ON assumption_records (decision_id);
+CREATE INDEX assumption_records_topic_idx ON assumption_records (topic, created_at DESC);
+
+CREATE TABLE autonomous_cycle_runs (
+    cycle_id UUID PRIMARY KEY,
+    trigger_source TEXT NOT NULL CHECK (trigger_source IN ('interval', 'event', 'manual_replay')),
+    policy_version_id TEXT NOT NULL,
+    started_at TIMESTAMPTZ NOT NULL,
+    completed_at TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('completed', 'partial', 'failed')),
+    observations_reviewed INTEGER NOT NULL CHECK (observations_reviewed >= 0),
+    decisions_recorded INTEGER NOT NULL CHECK (decisions_recorded >= 0),
+    work_items_created INTEGER NOT NULL CHECK (work_items_created >= 0),
+    summary JSONB NOT NULL CHECK (jsonb_typeof(summary) = 'object'),
+    CHECK (completed_at >= started_at)
+);
+
+CREATE TABLE engineering_work_items (
+    work_item_id UUID PRIMARY KEY,
+    dedupe_key TEXT NOT NULL UNIQUE,
+    work_type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    source_ref TEXT NOT NULL,
+    decision_id UUID REFERENCES decision_evaluations (decision_id),
+    policy_version_id TEXT NOT NULL,
+    artifact_digest CHAR(64) NOT NULL CHECK (artifact_digest ~ '^[0-9a-f]{64}$'),
+    priority_score NUMERIC(7, 2) NOT NULL,
+    confidence_score SMALLINT NOT NULL CHECK (confidence_score BETWEEN 0 AND 100),
+    risk_score SMALLINT NOT NULL CHECK (risk_score BETWEEN 0 AND 100),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE INDEX engineering_work_items_priority_idx
+    ON engineering_work_items (priority_score DESC, created_at ASC);
+
+CREATE TABLE engineering_work_item_events (
+    event_id UUID PRIMARY KEY,
+    work_item_id UUID NOT NULL REFERENCES engineering_work_items (work_item_id),
+    from_state TEXT NOT NULL,
+    to_state TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    policy_version_id TEXT NOT NULL,
+    artifact_digest CHAR(64) NOT NULL CHECK (artifact_digest ~ '^[0-9a-f]{64}$'),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE INDEX engineering_work_item_events_item_idx
+    ON engineering_work_item_events (work_item_id, created_at DESC);
+
+CREATE TRIGGER decision_evaluations_no_update_delete
+BEFORE UPDATE OR DELETE ON decision_evaluations
+FOR EACH ROW EXECUTE FUNCTION reject_control_record_mutation();
+
+CREATE TRIGGER assumption_records_no_update_delete
+BEFORE UPDATE OR DELETE ON assumption_records
+FOR EACH ROW EXECUTE FUNCTION reject_control_record_mutation();
+
+CREATE TRIGGER autonomous_cycle_runs_no_update_delete
+BEFORE UPDATE OR DELETE ON autonomous_cycle_runs
+FOR EACH ROW EXECUTE FUNCTION reject_control_record_mutation();
+
+CREATE TRIGGER engineering_work_items_no_update_delete
+BEFORE UPDATE OR DELETE ON engineering_work_items
+FOR EACH ROW EXECUTE FUNCTION reject_control_record_mutation();
+
+CREATE TRIGGER engineering_work_item_events_no_update_delete
+BEFORE UPDATE OR DELETE ON engineering_work_item_events
+FOR EACH ROW EXECUTE FUNCTION reject_control_record_mutation();
+
+CREATE OR REPLACE FUNCTION reject_control_record_truncate() RETURNS trigger AS $$
+BEGIN
+    RAISE EXCEPTION '% is append-only; TRUNCATE is forbidden', TG_TABLE_NAME;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER decision_evaluations_no_truncate
+BEFORE TRUNCATE ON decision_evaluations
+FOR EACH STATEMENT EXECUTE FUNCTION reject_control_record_truncate();
+
+CREATE TRIGGER assumption_records_no_truncate
+BEFORE TRUNCATE ON assumption_records
+FOR EACH STATEMENT EXECUTE FUNCTION reject_control_record_truncate();
+
+CREATE TRIGGER autonomous_cycle_runs_no_truncate
+BEFORE TRUNCATE ON autonomous_cycle_runs
+FOR EACH STATEMENT EXECUTE FUNCTION reject_control_record_truncate();
+
+CREATE TRIGGER engineering_work_items_no_truncate
+BEFORE TRUNCATE ON engineering_work_items
+FOR EACH STATEMENT EXECUTE FUNCTION reject_control_record_truncate();
+
+CREATE TRIGGER engineering_work_item_events_no_truncate
+BEFORE TRUNCATE ON engineering_work_item_events
+FOR EACH STATEMENT EXECUTE FUNCTION reject_control_record_truncate();
+
+CREATE OR REPLACE FUNCTION validate_engineering_work_item_transition() RETURNS trigger AS $$
+DECLARE
+    v_current_state TEXT;
+    v_expected_state TEXT;
+BEGIN
+    PERFORM pg_advisory_xact_lock(hashtext(NEW.work_item_id::TEXT), 0);
+    SELECT to_state
+      INTO v_current_state
+      FROM engineering_work_item_events
+     WHERE work_item_id = NEW.work_item_id
+     ORDER BY created_at DESC, event_id DESC
+     LIMIT 1;
+    IF NOT FOUND THEN
+        v_current_state := 'queued';
+    END IF;
+
+    IF NEW.from_state <> v_current_state THEN
+        RAISE EXCEPTION 'work item state conflict: expected %, got %',
+            v_current_state, NEW.from_state;
+    END IF;
+
+    v_expected_state := CASE v_current_state
+        WHEN 'queued' THEN CASE WHEN NEW.to_state IN ('triaged', 'blocked', 'rejected') THEN NEW.to_state END
+        WHEN 'triaged' THEN CASE WHEN NEW.to_state IN ('approved', 'blocked', 'rejected') THEN NEW.to_state END
+        WHEN 'approved' THEN CASE WHEN NEW.to_state IN ('in_progress', 'blocked') THEN NEW.to_state END
+        WHEN 'in_progress' THEN CASE WHEN NEW.to_state IN ('validating', 'blocked') THEN NEW.to_state END
+        WHEN 'validating' THEN CASE WHEN NEW.to_state IN ('review', 'in_progress', 'rejected') THEN NEW.to_state END
+        WHEN 'review' THEN CASE WHEN NEW.to_state IN ('merged', 'completed', 'in_progress', 'rejected') THEN NEW.to_state END
+        WHEN 'merged' THEN CASE WHEN NEW.to_state IN ('completed', 'reverted') THEN NEW.to_state END
+        WHEN 'blocked' THEN CASE WHEN NEW.to_state IN ('triaged', 'rejected') THEN NEW.to_state END
+        ELSE NULL
+    END;
+
+    IF v_expected_state IS NULL THEN
+        RAISE EXCEPTION 'invalid engineering work item transition: % -> %',
+            v_current_state, NEW.to_state;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER engineering_work_item_transition_guard
+BEFORE INSERT ON engineering_work_item_events
+FOR EACH ROW EXECUTE FUNCTION validate_engineering_work_item_transition();
+
+DO $decision_role$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_decision_runtime') THEN
+        CREATE ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+    END IF;
+END
+$decision_role$;
+
+ALTER ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+GRANT CONNECT ON DATABASE CURRENT_DATABASE TO nexora_decision_runtime;
+GRANT USAGE ON SCHEMA public TO nexora_decision_runtime;
+GRANT SELECT, INSERT ON decision_evaluations, assumption_records,
+    autonomous_cycle_runs, engineering_work_items, engineering_work_item_events
+    TO nexora_decision_runtime;
+GRANT SELECT, INSERT ON audit_events TO nexora_decision_runtime;
+GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq TO nexora_decision_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE ON decision_evaluations, assumption_records,
+    autonomous_cycle_runs, engineering_work_items, engineering_work_item_events,
+    audit_events FROM nexora_decision_runtime;

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import os
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 
 from integrations.twilio.asgi import TwilioInboundASGI
@@ -16,7 +17,6 @@ class TwilioDisabledASGI:
     async def __call__(self, scope, receive, send) -> None:
         if scope.get("type") != "http":
             return
-        result = InboundCallController._rejected()
         await send(
             {
                 "type": "http.response.start",
@@ -27,7 +27,9 @@ class TwilioDisabledASGI:
                 ],
             }
         )
-        await send({"type": "http.response.body", "body": b"Twilio inbound integration disabled"})
+        await send(
+            {"type": "http.response.body", "body": b"Twilio inbound integration disabled"}
+        )
 
 
 def create_app(environ: Mapping[str, str] | None = None):
@@ -73,7 +75,7 @@ def create_app(environ: Mapping[str, str] | None = None):
                     connection,
                     protector=AesGcmFieldProtector.from_base64(encryption_key),
                     fingerprinter=HmacRequestFingerprinter(
-                        __import__("base64").b64decode(fingerprint_key, validate=True)
+                        base64.b64decode(fingerprint_key, validate=True)
                     ),
                 ),
                 audit=PostgresTwilioCallAudit(connection),

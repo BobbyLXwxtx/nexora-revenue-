@@ -328,21 +328,23 @@ class DecisionEngine:
         approvals = sum(vote.approved for vote in votes)
         agreement = round(approvals * 100 / len(REVIEWER_ROLES))
         confidence = request.confidence.base_score(agent_agreement=agreement)
-        deductions = dict(CONFIDENCE_PENALTIES)
-        active_penalties = []
-        for key, penalty in deductions.items():
-            enabled = {
-                "missing_requirements": request.missing_requirements,
-                "missing_tests": request.missing_tests,
-                "missing_documentation": request.missing_documentation,
-                "new_domain_logic": request.new_domain_logic,
-                "no_historical_similarity": request.confidence.historical_similarity == 0,
-                "high_complexity": request.high_complexity,
-                "failed_validation": request.failed_validation,
-            }[key]
-            if enabled:
-                confidence -= penalty
-                active_penalties.append(f"confidence_penalty:{key}:{penalty}")
+        penalties = {
+            "missing_requirements": request.missing_requirements,
+            "missing_tests": request.missing_tests,
+            "missing_documentation": request.missing_documentation,
+            "new_domain_logic": request.new_domain_logic,
+            "no_historical_similarity": request.confidence.historical_similarity == 0,
+            "high_complexity": request.high_complexity,
+            "failed_validation": request.failed_validation,
+        }
+        reasons = [
+            f"confidence_penalty:{name}:{CONFIDENCE_PENALTIES[name]}"
+            for name, enabled in penalties.items()
+            if enabled
+        ]
+        confidence -= sum(
+            CONFIDENCE_PENALTIES[name] for name, enabled in penalties.items() if enabled
+        )
         confidence_score = max(0, min(100, round(confidence)))
 
         exposures = set(request.risk.exposures)
@@ -350,10 +352,7 @@ class DecisionEngine:
             exposures.add(RiskExposure.PRODUCTION_SYSTEM)
         if request.action in EXTERNAL_ACTIONS_BLOCKED | {ActionType.SANDBOX_INTEGRATION_TEST}:
             exposures.add(RiskExposure.EXTERNAL_INTEGRATION)
-        if request.action in {
-            ActionType.PAYMENT,
-            ActionType.FINANCIAL_OPERATION,
-        }:
+        if request.action in {ActionType.PAYMENT, ActionType.FINANCIAL_OPERATION}:
             exposures.add(RiskExposure.FINANCIAL_TRANSACTION)
         if request.action is ActionType.PAYMENT:
             exposures.add(RiskExposure.PAYMENT_SYSTEM)
@@ -365,77 +364,68 @@ class DecisionEngine:
             RISK_ADDITIONS[item] for item in exposures
         )
         risk_score = max(0, min(100, round(risk_value)))
-
-        priority = round(
-            request.impact_score * confidence_score / 100
-            - risk_score * 0.5
-            - request.cost_score * 0.25,
-            2,
+        priority = max(
+            0.0,
+            min(
+                100.0,
+                round(
+                    request.impact_score * confidence_score / 100
+                    - risk_score * 0.5
+                    - request.cost_score * 0.25,
+                    2,
+                ),
+            ),
         )
+
         gates = {gate.name: gate for gate in request.gates}
-        required = set(HARD_GATES)
         action = request.action
+        required = set(HARD_GATES)
         if action is ActionType.DATABASE_MIGRATION:
             required.add("rollback")
+            if request.environment in {TargetEnvironment.STAGING, TargetEnvironment.PRODUCTION}:
+                required.add("human_approval")
         elif action is ActionType.CODE_MERGE:
             required.update({"tests", "code_review", "dependency_scan", "branch_protection"})
         elif action is ActionType.PRODUCTION_DEPLOYMENT:
             required.update(
-                {"tests", "rollback", "release_authorization", "branch_protection", "human_approval"}
+                {
+                    "tests",
+                    "rollback",
+                    "release_authorization",
+                    "branch_protection",
+                    "human_approval",
+                }
             )
-        elif action is ActionType.SECURITY_CONFIGURATION:
-            required.update({"tests", "security_board_approval", "human_approval"})
-        elif action is ActionType.IDENTITY_CONFIGURATION:
+        elif action in {
+            ActionType.SECURITY_CONFIGURATION,
+            ActionType.IDENTITY_CONFIGURATION,
+        }:
             required.update({"tests", "security_board_approval", "human_approval"})
         elif action in HUMAN_CONTROLLED_ACTIONS:
             required.add("human_approval")
         elif action is ActionType.SANDBOX_INTEGRATION_TEST:
             required.add("sandbox_approval")
 
-        failed = sorted(name for name in required if name in gates and gates[name].status is GateStatus.FAIL)
-        missing = sorted(name for name in required if name not in gates or gates[name].status is GateStatus.MISSING)
-        reasons = list(active_penalties)
+        failed = sorted(
+            name
+            for name in required
+            if name in gates and gates[name].status is GateStatus.FAIL
+        )
+        missing = sorted(
+            name
+            for name in required
+            if name not in gates or gates[name].status is GateStatus.MISSING
+        )
         policy_score = (
             100 if gates.get("policy") and gates["policy"].status is GateStatus.PASS else 0
         )
-        if action in EXTERNAL_ACTIONS_BLOCKED:
-            reasons.append("current_nexora_scope_prohibits_outbound_customer_contact")
-            return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.BLOCKED_BY_CURRENT_SCOPE, False, True, True,
-                approvals, len(votes), reasons, tuple(missing), priority, policy_score
-            )
-        if action in HUMAN_CONTROLLED_ACTIONS:
-            reasons.append("separate_human_authority_and_governed_workflow_required")
-            return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
-                approvals, len(votes), reasons, tuple(missing), priority, policy_score
-            )
-        if action in {
-            ActionType.SECURITY_CONFIGURATION,
-            ActionType.IDENTITY_CONFIGURATION,
-            ActionType.PRODUCTION_DEPLOYMENT,
-        } and missing:
-            reasons.append("independent_human_security_or_release_authority_required")
-            return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
-                approvals, len(votes), reasons, tuple(missing), priority, policy_score
-            )
-        if confidence_score < 70 or risk_score > 70:
-            reasons.append("human_approval_threshold_reached")
-            return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
-                approvals, len(votes), reasons, tuple(missing), priority, policy_score
-            )
+
+        # Failed governing gates have precedence over scoring and action classes.
         if failed:
             reasons.extend(f"gate_failed:{name}" for name in failed)
+            stop = bool(set(failed) & {"policy", "security", "compliance"})
             recommendation = (
-                Recommendation.STOP_AND_ESCALATE
-                if set(failed) & {"policy", "security", "compliance"}
-                else Recommendation.REJECT
+                Recommendation.STOP_AND_ESCALATE if stop else Recommendation.REJECT
             )
             return self._result(
                 request,
@@ -444,58 +434,200 @@ class DecisionEngine:
                 recommendation,
                 False,
                 True,
-                recommendation is Recommendation.STOP_AND_ESCALATE,
+                stop,
                 approvals,
                 len(votes),
                 reasons,
                 (),
                 priority,
-                0,
+                policy_score,
             )
+
+        # Current NEXORA product scope has no outbound send/call/SMS capability.
+        if action in EXTERNAL_ACTIONS_BLOCKED:
+            reasons.append("current_nexora_scope_prohibits_outbound_customer_contact")
+            return self._result(
+                request,
+                confidence_score,
+                risk_score,
+                Recommendation.BLOCKED_BY_CURRENT_SCOPE,
+                False,
+                True,
+                True,
+                approvals,
+                len(votes),
+                reasons,
+                (),
+                priority,
+                policy_score,
+            )
+
+        if action in HUMAN_CONTROLLED_ACTIONS:
+            reasons.append("separate_human_authority_and_governed_workflow_required")
+            return self._result(
+                request,
+                confidence_score,
+                risk_score,
+                Recommendation.HUMAN_APPROVAL_REQUIRED,
+                False,
+                True,
+                True,
+                approvals,
+                len(votes),
+                reasons,
+                tuple(missing),
+                priority,
+                policy_score,
+            )
+
+        if action in {
+            ActionType.PRODUCTION_DEPLOYMENT,
+            ActionType.SECURITY_CONFIGURATION,
+            ActionType.IDENTITY_CONFIGURATION,
+        } and missing:
+            reasons.append("independent_human_security_or_release_authority_required")
+            return self._result(
+                request,
+                confidence_score,
+                risk_score,
+                Recommendation.HUMAN_APPROVAL_REQUIRED,
+                False,
+                True,
+                True,
+                approvals,
+                len(votes),
+                reasons,
+                tuple(missing),
+                priority,
+                policy_score,
+            )
+
+        if (
+            action is ActionType.DATABASE_MIGRATION
+            and request.environment in {TargetEnvironment.STAGING, TargetEnvironment.PRODUCTION}
+        ):
+            reasons.append("non_ci_database_migration_requires_dba_and_release_authority")
+            return self._result(
+                request,
+                confidence_score,
+                risk_score,
+                Recommendation.HUMAN_APPROVAL_REQUIRED,
+                False,
+                True,
+                True,
+                approvals,
+                len(votes),
+                reasons,
+                tuple(missing),
+                priority,
+                policy_score,
+            )
+
+        if confidence_score < 70 or risk_score > 70:
+            reasons.append("human_approval_threshold_reached")
+            return self._result(
+                request,
+                confidence_score,
+                risk_score,
+                Recommendation.HUMAN_APPROVAL_REQUIRED,
+                False,
+                True,
+                True,
+                approvals,
+                len(votes),
+                reasons,
+                tuple(missing),
+                priority,
+                policy_score,
+            )
+
         if missing:
             reasons.extend(f"gate_evidence_missing:{name}" for name in missing)
             return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.CREATE_EVIDENCE_TASKS, False, True, False,
-                approvals, len(votes), reasons, missing, priority, 0
+                request,
+                confidence_score,
+                risk_score,
+                Recommendation.CREATE_EVIDENCE_TASKS,
+                False,
+                True,
+                False,
+                approvals,
+                len(votes),
+                reasons,
+                tuple(missing),
+                priority,
+                policy_score,
             )
 
         if action is ActionType.PRODUCTION_DEPLOYMENT:
-            if (
-                confidence_score < 95
-                or risk_score > 20
-                or not all(
-                    gates[name].status is GateStatus.PASS
-                    for name in ("tests", "rollback", "release_authorization", "branch_protection")
-                )
-            ):
-                reasons.append("production_release_threshold_or_evidence_not_satisfied")
+            if confidence_score < 95 or risk_score > 20:
+                reasons.append("production_release_threshold_not_met")
                 return self._result(
-                    request, confidence_score, risk_score,
-                    Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
-                    approvals, len(votes), reasons, (), priority, policy_score
+                    request,
+                    confidence_score,
+                    risk_score,
+                    Recommendation.HUMAN_APPROVAL_REQUIRED,
+                    False,
+                    True,
+                    True,
+                    approvals,
+                    len(votes),
+                    reasons,
+                    (),
+                    priority,
+                    policy_score,
                 )
-            reasons.append("authorized_release_may_proceed_under_canary_and_rollback_controls")
+            reasons.append("human_authorized_release_may_proceed_with_canary_and_rollback")
             return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.EXECUTE_WITH_MONITORING, True, True, False,
-                approvals, len(votes), reasons, (), priority, 100
+                request,
+                confidence_score,
+                risk_score,
+                Recommendation.EXECUTE_WITH_MONITORING,
+                True,
+                True,
+                False,
+                approvals,
+                len(votes),
+                reasons,
+                (),
+                priority,
+                policy_score,
             )
 
         if action is ActionType.CODE_MERGE:
             if confidence_score < 90 or risk_score > 25:
                 reasons.append("code_merge_score_threshold_not_met")
                 return self._result(
-                    request, confidence_score, risk_score,
-                    Recommendation.CONSENSUS_REVIEW, False, True, False,
-                    approvals, len(votes), reasons, (), priority, 100
+                    request,
+                    confidence_score,
+                    risk_score,
+                    Recommendation.CONSENSUS_REVIEW,
+                    False,
+                    True,
+                    False,
+                    approvals,
+                    len(votes),
+                    reasons,
+                    (),
+                    priority,
+                    policy_score,
                 )
             if len(votes) != len(REVIEWER_ROLES) or approvals < 4:
                 reasons.append("merge_requires_four_of_five_independent_reviewer_votes")
                 return self._result(
-                    request, confidence_score, risk_score,
-                    Recommendation.CONSENSUS_REVIEW, False, True, False,
-                    approvals, len(votes), reasons, (), priority, 100
+                    request,
+                    confidence_score,
+                    risk_score,
+                    Recommendation.CONSENSUS_REVIEW,
+                    False,
+                    True,
+                    False,
+                    approvals,
+                    len(votes),
+                    reasons,
+                    (),
+                    priority,
+                    policy_score,
                 )
             recommendation = (
                 Recommendation.EXECUTE
@@ -504,34 +636,59 @@ class DecisionEngine:
             )
             reasons.append("merge_controls_and_independent_review_evidence_passed")
             return self._result(
-                request, confidence_score, risk_score, recommendation, True, True, False,
-                approvals, len(votes), reasons, (), priority, 100
+                request,
+                confidence_score,
+                risk_score,
+                recommendation,
+                True,
+                True,
+                False,
+                approvals,
+                len(votes),
+                reasons,
+                (),
+                priority,
+                policy_score,
             )
 
         if action is ActionType.DATABASE_MIGRATION:
-            if request.environment in {TargetEnvironment.STAGING, TargetEnvironment.PRODUCTION}:
-                reasons.append("non_ci_database_migration_requires_dba_and_release_authority")
-                return self._result(
-                    request, confidence_score, risk_score,
-                    Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
-                    approvals, len(votes), reasons, (), priority, 100
-                )
             if confidence_score < 97 or risk_score > 15:
                 reasons.append("database_migration_threshold_not_met")
                 return self._result(
-                    request, confidence_score, risk_score,
-                    Recommendation.CONSENSUS_REVIEW, False, True, False,
-                    approvals, len(votes), reasons, (), priority, 100
+                    request,
+                    confidence_score,
+                    risk_score,
+                    Recommendation.CONSENSUS_REVIEW,
+                    False,
+                    True,
+                    False,
+                    approvals,
+                    len(votes),
+                    reasons,
+                    (),
+                    priority,
+                    policy_score,
                 )
 
         if action is ActionType.SANDBOX_INTEGRATION_TEST and request.environment not in {
-            TargetEnvironment.CI, TargetEnvironment.DEVELOPMENT
+            TargetEnvironment.CI,
+            TargetEnvironment.DEVELOPMENT,
         }:
             reasons.append("sandbox_tests_are_limited_to_ci_or_development")
             return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
-                approvals, len(votes), reasons, (), priority, 100
+                request,
+                confidence_score,
+                risk_score,
+                Recommendation.HUMAN_APPROVAL_REQUIRED,
+                False,
+                True,
+                True,
+                approvals,
+                len(votes),
+                reasons,
+                (),
+                priority,
+                policy_score,
             )
 
         if action not in SAFE_AUTONOMOUS_ACTIONS | {
@@ -540,40 +697,74 @@ class DecisionEngine:
         }:
             reasons.append("action_has_no_registered_autonomous_execution_policy")
             return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
-                approvals, len(votes), reasons, (), priority, 100
+                request,
+                confidence_score,
+                risk_score,
+                Recommendation.HUMAN_APPROVAL_REQUIRED,
+                False,
+                True,
+                True,
+                approvals,
+                len(votes),
+                reasons,
+                (),
+                priority,
+                policy_score,
             )
 
         if request.environment in {TargetEnvironment.STAGING, TargetEnvironment.PRODUCTION}:
             reasons.append("autonomous_changes_are_limited_to_nonproduction_environments")
             return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
-                approvals, len(votes), reasons, (), priority, 100
+                request,
+                confidence_score,
+                risk_score,
+                Recommendation.HUMAN_APPROVAL_REQUIRED,
+                False,
+                True,
+                True,
+                approvals,
+                len(votes),
+                reasons,
+                (),
+                priority,
+                policy_score,
             )
 
-        if confidence_score < 70 or risk_score > 70:
-            reasons.append("human_approval_threshold_reached")
-            return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.HUMAN_APPROVAL_REQUIRED, False, True, True,
-                approvals, len(votes), reasons, (), priority, 100
-            )
-        if 70 <= confidence_score <= 79 and risk_score <= 70:
+        if 70 <= confidence_score <= 79:
             reasons.append("executive_agent_review_is_advisory_not_authorizing")
             return self._result(
-                request, confidence_score, risk_score,
-                Recommendation.EXECUTIVE_AGENT_REVIEW, False, True, False,
-                approvals, len(votes), reasons, (), priority, 100
+                request,
+                confidence_score,
+                risk_score,
+                Recommendation.EXECUTIVE_AGENT_REVIEW,
+                False,
+                True,
+                False,
+                approvals,
+                len(votes),
+                reasons,
+                (),
+                priority,
+                policy_score,
             )
+
         if 80 <= confidence_score <= 89 and risk_score <= 50:
             if len(votes) != len(REVIEWER_ROLES):
                 reasons.append("complete_five_role_consensus_required")
                 return self._result(
-                    request, confidence_score, risk_score,
-                    Recommendation.CONSENSUS_REVIEW, False, True, False,
-                    approvals, len(votes), reasons, (), priority, 100
+                    request,
+                    confidence_score,
+                    risk_score,
+                    Recommendation.CONSENSUS_REVIEW,
+                    False,
+                    True,
+                    False,
+                    approvals,
+                    len(votes),
+                    reasons,
+                    (),
+                    priority,
+                    policy_score,
                 )
             if approvals == 5:
                 recommendation = Recommendation.EXECUTE
@@ -589,9 +780,21 @@ class DecisionEngine:
                 allowed = False
             reasons.append(f"independent_consensus:{approvals}_of_5")
             return self._result(
-                request, confidence_score, risk_score, recommendation, allowed, True,
-                False, approvals, len(votes), reasons, (), priority, 100
+                request,
+                confidence_score,
+                risk_score,
+                recommendation,
+                allowed,
+                True,
+                False,
+                approvals,
+                len(votes),
+                reasons,
+                (),
+                priority,
+                policy_score,
             )
+
         if action is ActionType.CODE_GENERATION:
             if confidence_score >= 90 and risk_score <= 25:
                 recommendation = Recommendation.EXECUTE_WITH_VALIDATION
@@ -601,23 +804,40 @@ class DecisionEngine:
                 recommendation = Recommendation.CONSENSUS_REVIEW
                 allowed = False
                 reasons.append("code_generation_threshold_requires_confidence_90_and_risk_25_or_lower")
+        elif action is ActionType.INTERNAL_REPORT:
+            if confidence_score >= 98 and risk_score <= 10:
+                recommendation = Recommendation.EXECUTE_WITH_VALIDATION
+                allowed = True
+                reasons.append("internal_financial_or_operational_report_threshold_met")
+            else:
+                recommendation = Recommendation.CONSENSUS_REVIEW
+                allowed = False
+                reasons.append("internal_report_requires_confidence_98_and_risk_10_or_lower")
         elif confidence_score >= 95 and risk_score <= 20:
             recommendation = Recommendation.EXECUTE
             allowed = True
         elif confidence_score >= 90 and risk_score <= 35:
             recommendation = Recommendation.EXECUTE_WITH_VALIDATION
             allowed = True
-        elif 90 <= confidence_score <= 94 and risk_score <= 25:
-            recommendation = Recommendation.EXECUTE_WITH_VALIDATION
-            allowed = True
         else:
             recommendation = Recommendation.CONSENSUS_REVIEW
             allowed = False
             reasons.append("decision_falls_outside_autonomous_score_bands")
+
         return self._result(
-            request, confidence_score, risk_score, recommendation, allowed,
-            recommendation is not Recommendation.EXECUTE, False, approvals,
-            len(votes), reasons, (), priority, 100
+            request,
+            confidence_score,
+            risk_score,
+            recommendation,
+            allowed,
+            recommendation is not Recommendation.EXECUTE,
+            False,
+            approvals,
+            len(votes),
+            reasons,
+            (),
+            priority,
+            policy_score,
         )
 
     @staticmethod

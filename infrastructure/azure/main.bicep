@@ -125,6 +125,14 @@ resource apiApp 'Microsoft.Web/sites@2023-12-01' = if (deployResources) {
           value: 'false'
         }
         {
+          name: 'NEXORA_CRM_API_ENABLED'
+          value: 'false'
+        }
+        {
+          name: 'NEXORA_GRAPH_MAIL_ENABLED'
+          value: 'false'
+        }
+        {
           name: 'WEBSITE_RUN_FROM_PACKAGE'
           value: '1'
         }

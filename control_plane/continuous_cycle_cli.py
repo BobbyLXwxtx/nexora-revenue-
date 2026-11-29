@@ -13,8 +13,8 @@ from dataclasses import asdict
 
 from control_plane.continuous_cycle import ContinuousCycleRunner
 from control_plane.postgres_decisions import PostgresDecisionLedger
-from control_plane.postgres_observations import PostgresEngineeringObservationSource
 from control_plane.postgres_event_normalizer import PostgresExternalEventNormalizer
+from control_plane.postgres_observations import PostgresEngineeringObservationSource
 
 
 def main() -> int:

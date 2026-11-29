@@ -49,7 +49,9 @@ class PostgresDecisionLedger:
 
         request_snapshot = _json_value(request)
         result_snapshot = _json_value(result.to_dict())
+        decision_uuid = UUID(request.decision_id)
         with self._connection.transaction():
+            inserted = None
             with self._connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -59,9 +61,11 @@ class PostgresDecisionLedger:
                          impact_score, cost_score, policy_compliance_score, recommendation,
                          execute_allowed, result_snapshot, request_snapshot)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (decision_id) DO NOTHING
+                    RETURNING decision_id
                     """,
                     (
-                        UUID(request.decision_id),
+                        decision_uuid,
                         request.requester_id,
                         request.action.value,
                         request.environment.value,
@@ -78,23 +82,73 @@ class PostgresDecisionLedger:
                         Jsonb(request_snapshot),
                     ),
                 )
-            self._audit.append(
-                event_id=str(uuid4()),
-                event_type="decision.evaluated",
-                actor_id=request.requester_id,
-                payload={
-                    "decision_id": request.decision_id,
-                    "action": request.action.value,
-                    "recommendation": result.recommendation.value,
-                    "confidence_score": result.confidence_score,
-                    "risk_score": result.risk_score,
-                    "policy_version_id": request.policy_version_id,
-                    "artifact_digest": request.artifact_digest,
-                },
-            )
+                inserted = cursor.fetchone()
+                if inserted is None:
+                    cursor.execute(
+                        """
+                        SELECT requester_id, action_key, target_environment,
+                               policy_version_id, artifact_digest, confidence_score,
+                               risk_score, impact_score, cost_score,
+                               policy_compliance_score, recommendation, execute_allowed,
+                               result_snapshot, request_snapshot
+                          FROM decision_evaluations
+                         WHERE decision_id = %s
+                         FOR SHARE
+                        """,
+                        (decision_uuid,),
+                    )
+                    existing = cursor.fetchone()
+                    expected = (
+                        request.requester_id,
+                        request.action.value,
+                        request.environment.value,
+                        request.policy_version_id,
+                        request.artifact_digest,
+                        result.confidence_score,
+                        result.risk_score,
+                        result.impact_score,
+                        result.cost_score,
+                        result.policy_compliance_score,
+                        result.recommendation.value,
+                        result.execute_allowed,
+                        result_snapshot,
+                        request_snapshot,
+                    )
+                    if existing is None or tuple(existing) != expected:
+                        raise ValueError("decision_id_reused_with_different_content")
+            if inserted is not None:
+                self._audit.append(
+                    event_id=str(uuid4()),
+                    event_type="decision.evaluated",
+                    actor_id=request.requester_id,
+                    payload={
+                        "decision_id": request.decision_id,
+                        "action": request.action.value,
+                        "recommendation": result.recommendation.value,
+                        "confidence_score": result.confidence_score,
+                        "risk_score": result.risk_score,
+                        "policy_version_id": request.policy_version_id,
+                        "artifact_digest": request.artifact_digest,
+                    },
+                )
 
     def record_assumption(self, *, record) -> None:
+        assumption_uuid = UUID(record.assumption_id)
+        expected = (
+            UUID(record.decision_id),
+            record.topic,
+            record.scope,
+            record.reason,
+            record.decision,
+            record.source_ref,
+            record.confidence_score,
+            record.policy_version_id,
+            record.artifact_digest,
+            record.created_by,
+            record.created_at,
+        )
         with self._connection.transaction():
+            inserted = None
             with self._connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -103,35 +157,41 @@ class PostgresDecisionLedger:
                          source_ref, confidence_score, policy_version_id, artifact_digest,
                          created_by, created_at)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (assumption_id) DO NOTHING
+                    RETURNING assumption_id
                     """,
-                    (
-                        UUID(record.assumption_id),
-                        UUID(record.decision_id),
-                        record.topic,
-                        record.scope,
-                        record.reason,
-                        record.decision,
-                        record.source_ref,
-                        record.confidence_score,
-                        record.policy_version_id,
-                        record.artifact_digest,
-                        record.created_by,
-                        record.created_at,
-                    ),
+                    (assumption_uuid, *expected),
                 )
-            self._audit.append(
-                event_id=str(uuid4()),
-                event_type="decision.assumption_recorded",
-                actor_id=record.created_by,
-                payload={
-                    "assumption_id": record.assumption_id,
-                    "decision_id": record.decision_id,
-                    "topic": record.topic,
-                    "source_ref": record.source_ref,
-                    "confidence_score": record.confidence_score,
-                    "policy_version_id": record.policy_version_id,
-                },
-            )
+                inserted = cursor.fetchone()
+                if inserted is None:
+                    cursor.execute(
+                        """
+                        SELECT decision_id, topic, scope, reason, decision_text,
+                               source_ref, confidence_score, policy_version_id,
+                               artifact_digest, created_by, created_at
+                          FROM assumption_records
+                         WHERE assumption_id = %s
+                         FOR SHARE
+                        """,
+                        (assumption_uuid,),
+                    )
+                    existing = cursor.fetchone()
+                    if existing is None or tuple(existing) != expected:
+                        raise ValueError("assumption_id_reused_with_different_content")
+            if inserted is not None:
+                self._audit.append(
+                    event_id=str(uuid4()),
+                    event_type="decision.assumption_recorded",
+                    actor_id=record.created_by,
+                    payload={
+                        "assumption_id": record.assumption_id,
+                        "decision_id": record.decision_id,
+                        "topic": record.topic,
+                        "source_ref": record.source_ref,
+                        "confidence_score": record.confidence_score,
+                        "policy_version_id": record.policy_version_id,
+                    },
+                )
 
     def record_cycle(
         self,
@@ -164,7 +224,20 @@ class PostgresDecisionLedger:
             raise ValueError("cycle_trigger_source_invalid")
         if status not in {"completed", "partial", "failed"}:
             raise ValueError("cycle_status_invalid")
+
+        cycle_uuid = UUID(cycle_id)
+        normalized_summary = _json_value(summary)
+        expected = (
+            trigger_source,
+            policy_version_id,
+            status,
+            observations_reviewed,
+            decisions_recorded,
+            work_items_created,
+            normalized_summary,
+        )
         with self._connection.transaction():
+            inserted = None
             with self._connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -173,9 +246,11 @@ class PostgresDecisionLedger:
                          completed_at, status, observations_reviewed, decisions_recorded,
                          work_items_created, summary)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (cycle_id) DO NOTHING
+                    RETURNING cycle_id
                     """,
                     (
-                        UUID(cycle_id),
+                        cycle_uuid,
                         trigger_source,
                         policy_version_id,
                         started_at,
@@ -184,23 +259,40 @@ class PostgresDecisionLedger:
                         observations_reviewed,
                         decisions_recorded,
                         work_items_created,
-                        Jsonb(_json_value(summary)),
+                        Jsonb(normalized_summary),
                     ),
                 )
-            self._audit.append(
-                event_id=str(uuid4()),
-                event_type="engineering.autonomous_cycle.completed",
-                actor_id=actor_id,
-                payload={
-                    "cycle_id": cycle_id,
-                    "trigger_source": trigger_source,
-                    "status": status,
-                    "observations_reviewed": observations_reviewed,
-                    "decisions_recorded": decisions_recorded,
-                    "work_items_created": work_items_created,
-                    "policy_version_id": policy_version_id,
-                },
-            )
+                inserted = cursor.fetchone()
+                if inserted is None:
+                    cursor.execute(
+                        """
+                        SELECT trigger_source, policy_version_id, status,
+                               observations_reviewed, decisions_recorded, work_items_created,
+                               summary
+                          FROM autonomous_cycle_runs
+                         WHERE cycle_id = %s
+                         FOR SHARE
+                        """,
+                        (cycle_uuid,),
+                    )
+                    existing = cursor.fetchone()
+                    if existing is None or tuple(existing) != expected:
+                        raise ValueError("cycle_id_reused_with_different_content")
+            if inserted is not None:
+                self._audit.append(
+                    event_id=str(uuid4()),
+                    event_type="engineering.autonomous_cycle.completed",
+                    actor_id=actor_id,
+                    payload={
+                        "cycle_id": cycle_id,
+                        "trigger_source": trigger_source,
+                        "status": status,
+                        "observations_reviewed": observations_reviewed,
+                        "decisions_recorded": decisions_recorded,
+                        "work_items_created": work_items_created,
+                        "policy_version_id": policy_version_id,
+                    },
+                )
 
     def create_work_item(
         self,
@@ -252,7 +344,8 @@ class PostgresDecisionLedger:
                     cursor.execute(
                         """
                         SELECT work_item_id, work_type, title, description, source_ref,
-                               policy_version_id, artifact_digest
+                               decision_id, policy_version_id, artifact_digest,
+                               priority_score, confidence_score, risk_score
                           FROM engineering_work_items
                          WHERE dedupe_key = %s
                          FOR SHARE
@@ -261,10 +354,24 @@ class PostgresDecisionLedger:
                     )
                     existing = cursor.fetchone()
                     expected = (
-                        work_type, title, description, source_ref,
-                        policy_version_id, artifact_digest,
+                        work_type,
+                        title,
+                        description,
+                        source_ref,
+                        UUID(decision_id) if decision_id else None,
+                        policy_version_id,
+                        artifact_digest,
+                        priority_score,
+                        confidence_score,
+                        risk_score,
                     )
-                    if existing is None or tuple(existing[1:]) != expected:
+                    actual = (
+                        *tuple(existing[1:8]),
+                        float(existing[8]),
+                        existing[9],
+                        existing[10],
+                    ) if existing is not None else None
+                    if actual != expected:
                         raise ValueError("work_item_dedupe_key_reused_with_different_content")
                     return str(existing[0]), False
             self._audit.append(
@@ -296,18 +403,50 @@ class PostgresDecisionLedger:
         policy_version_id: str,
         artifact_digest: str,
     ) -> None:
+        event_uuid = UUID(event_id)
+        work_uuid = UUID(work_item_id)
+        expected = (
+            work_uuid,
+            from_state,
+            to_state,
+            actor_id,
+            evidence_ref,
+            policy_version_id,
+            artifact_digest,
+        )
         with self._connection.transaction():
+            inserted = None
             with self._connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext(%s), 1)",
+                    (str(event_uuid),),
+                )
+                cursor.execute(
+                    """
+                    SELECT work_item_id, from_state, to_state, actor_id,
+                           evidence_ref, policy_version_id, artifact_digest
+                      FROM engineering_work_item_events
+                     WHERE event_id = %s
+                     FOR SHARE
+                    """,
+                    (event_uuid,),
+                )
+                existing = cursor.fetchone()
+                if existing is not None:
+                    if tuple(existing) != expected:
+                        raise ValueError("work_item_event_id_reused_with_different_content")
+                    return
                 cursor.execute(
                     """
                     INSERT INTO engineering_work_item_events
                         (event_id, work_item_id, from_state, to_state, actor_id,
                          evidence_ref, policy_version_id, artifact_digest)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    RETURNING event_id
                     """,
                     (
-                        UUID(event_id),
-                        UUID(work_item_id),
+                        event_uuid,
+                        work_uuid,
                         from_state,
                         to_state,
                         actor_id,
@@ -316,15 +455,18 @@ class PostgresDecisionLedger:
                         artifact_digest,
                     ),
                 )
-            self._audit.append(
-                event_id=str(uuid4()),
-                event_type="engineering.work_item.transitioned",
-                actor_id=actor_id,
-                payload={
-                    "work_item_id": work_item_id,
-                    "from_state": from_state,
-                    "to_state": to_state,
-                    "evidence_ref": evidence_ref,
-                    "policy_version_id": policy_version_id,
-                },
-            )
+                inserted = cursor.fetchone()
+            if inserted is not None:
+                self._audit.append(
+                    event_id=str(uuid4()),
+                    event_type="engineering.work_item.transitioned",
+                    actor_id=actor_id,
+                    payload={
+                        "event_id": event_id,
+                        "work_item_id": work_item_id,
+                        "from_state": from_state,
+                        "to_state": to_state,
+                        "evidence_ref": evidence_ref,
+                        "policy_version_id": policy_version_id,
+                    },
+                )

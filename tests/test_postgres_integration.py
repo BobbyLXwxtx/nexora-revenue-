@@ -269,3 +269,30 @@ def test_postgres_audit_sink_appends_verifiable_immutable_events() -> None:
                         (first_id,),
                     )
         assert sink.verify()
+
+
+
+def test_postgres_audit_sink_serializes_concurrent_appends() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    import psycopg
+
+    from control_plane.postgres_audit import PostgresAuditSink
+
+    event_ids = [str(uuid4()) for _ in range(8)]
+
+    def append_event(event_id: str) -> str:
+        with psycopg.connect(DSN) as connection:
+            return PostgresAuditSink(connection).append(
+                event_id=event_id,
+                event_type="integration.concurrent_append",
+                actor_id="integration-test",
+                payload={"event_id": event_id},
+            )
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        hashes = list(executor.map(append_event, event_ids))
+
+    assert len(set(hashes)) == len(event_ids)
+    with psycopg.connect(DSN) as connection:
+        assert PostgresAuditSink(connection).verify()

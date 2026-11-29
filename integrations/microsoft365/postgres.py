@@ -40,11 +40,17 @@ class PostgresEmailGovernanceRepository:
                   FROM approved_email_templates t
                   JOIN policy_versions p
                     ON p.policy_version_id = t.policy_version_id
+                  JOIN policy_version_activations a
+                    ON a.policy_version_id = p.policy_version_id
+                  JOIN approval_decisions d
+                    ON d.approval_id = t.approval_id
+                   AND d.subject_type = 'email_template'
+                   AND d.subject_id = t.template_id::text
+                   AND d.policy_version_id = p.policy_version_id
+                   AND d.decision = 'approved'
                  WHERE t.template_key = %s
                    AND t.version = %s
-                   AND p.status = 'approved'
-                   AND p.effective_at IS NOT NULL
-                   AND p.effective_at <= now()
+                   AND a.effective_at <= now()
                    AND (p.expires_at IS NULL OR p.expires_at > now())
                 """,
                 (template_key, version),

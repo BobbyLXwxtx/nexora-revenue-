@@ -191,6 +191,183 @@ CREATE TRIGGER engineering_work_item_transition_guard
 BEFORE INSERT ON engineering_work_item_events
 FOR EACH ROW EXECUTE FUNCTION validate_engineering_work_item_transition();
 
+
+-- Durable engineering event inbox and append-only acknowledgement history.
+CREATE TABLE engineering_observations (
+    observation_id UUID PRIMARY KEY,
+    dedupe_key TEXT NOT NULL UNIQUE,
+    event_type TEXT NOT NULL CHECK (
+        event_type IN (
+            'engineering.story.created',
+            'engineering.story.approved',
+            'engineering.design.completed',
+            'engineering.implementation.started',
+            'engineering.pr.created',
+            'engineering.code.reviewed',
+            'engineering.test.completed',
+            'engineering.security.scanned',
+            'engineering.build.completed',
+            'engineering.deployment.started',
+            'engineering.deployment.completed',
+            'engineering.incident.opened',
+            'engineering.incident.closed'
+        )
+    ),
+    source_ref TEXT NOT NULL,
+    publisher_id TEXT NOT NULL,
+    policy_version_id TEXT NOT NULL,
+    artifact_digest CHAR(64) NOT NULL CHECK (artifact_digest ~ '^[0-9a-f]{64}
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_decision_runtime') THEN
+        CREATE ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_engineering_approver') THEN
+        CREATE ROLE nexora_engineering_approver NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+    END IF;
+END
+$decision_roles$;
+
+ALTER ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+ALTER ROLE nexora_engineering_approver NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM nexora_engineering_approver;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM nexora_engineering_approver;
+REVOKE CREATE ON SCHEMA public FROM nexora_engineering_approver;
+DO $decision_connect$
+BEGIN
+    EXECUTE format(
+        'GRANT CONNECT ON DATABASE %I TO nexora_decision_runtime',
+        current_database()
+    );
+END
+$decision_connect$;
+GRANT USAGE ON SCHEMA public TO nexora_decision_runtime;
+GRANT SELECT, INSERT ON decision_evaluations, assumption_records,
+    autonomous_cycle_runs, engineering_work_items, engineering_work_item_events,
+    engineering_observations, engineering_observation_events
+    TO nexora_decision_runtime;
+GRANT SELECT, INSERT ON audit_events TO nexora_decision_runtime;
+GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq TO nexora_decision_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE ON decision_evaluations, assumption_records,
+    autonomous_cycle_runs, engineering_work_items, engineering_work_item_events,
+    engineering_observations, engineering_observation_events,
+    audit_events FROM nexora_decision_runtime;
+),
+    request_snapshot JSONB NOT NULL CHECK (jsonb_typeof(request_snapshot) = 'object'),
+    assumptions_snapshot JSONB NOT NULL CHECK (jsonb_typeof(assumptions_snapshot) = 'array'),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE INDEX engineering_observations_created_idx
+    ON engineering_observations (created_at ASC, observation_id);
+
+CREATE TABLE engineering_observation_events (
+    event_id UUID PRIMARY KEY,
+    observation_id UUID NOT NULL REFERENCES engineering_observations (observation_id),
+    from_state TEXT NOT NULL,
+    to_state TEXT NOT NULL CHECK (to_state IN ('pending', 'acknowledged', 'rejected')),
+    decision_id UUID,
+    actor_id TEXT NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    policy_version_id TEXT NOT NULL,
+    artifact_digest CHAR(64) NOT NULL CHECK (artifact_digest ~ '^[0-9a-f]{64}
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_decision_runtime') THEN
+        CREATE ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_engineering_approver') THEN
+        CREATE ROLE nexora_engineering_approver NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+    END IF;
+END
+$decision_roles$;
+
+ALTER ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+ALTER ROLE nexora_engineering_approver NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM nexora_engineering_approver;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM nexora_engineering_approver;
+REVOKE CREATE ON SCHEMA public FROM nexora_engineering_approver;
+DO $decision_connect$
+BEGIN
+    EXECUTE format(
+        'GRANT CONNECT ON DATABASE %I TO nexora_decision_runtime',
+        current_database()
+    );
+END
+$decision_connect$;
+GRANT USAGE ON SCHEMA public TO nexora_decision_runtime;
+GRANT SELECT, INSERT ON decision_evaluations, assumption_records,
+    autonomous_cycle_runs, engineering_work_items, engineering_work_item_events
+    TO nexora_decision_runtime;
+GRANT SELECT, INSERT ON audit_events TO nexora_decision_runtime;
+GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq TO nexora_decision_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE ON decision_evaluations, assumption_records,
+    autonomous_cycle_runs, engineering_work_items, engineering_work_item_events,
+    audit_events FROM nexora_decision_runtime;
+),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE INDEX engineering_observation_events_latest_idx
+    ON engineering_observation_events (observation_id, created_at DESC, event_id DESC);
+
+CREATE TRIGGER engineering_observations_no_update_delete
+BEFORE UPDATE OR DELETE ON engineering_observations
+FOR EACH ROW EXECUTE FUNCTION reject_control_record_mutation();
+
+CREATE TRIGGER engineering_observation_events_no_update_delete
+BEFORE UPDATE OR DELETE ON engineering_observation_events
+FOR EACH ROW EXECUTE FUNCTION reject_control_record_mutation();
+
+CREATE TRIGGER engineering_observations_no_truncate
+BEFORE TRUNCATE ON engineering_observations
+FOR EACH STATEMENT EXECUTE FUNCTION reject_control_record_truncate();
+
+CREATE TRIGGER engineering_observation_events_no_truncate
+BEFORE TRUNCATE ON engineering_observation_events
+FOR EACH STATEMENT EXECUTE FUNCTION reject_control_record_truncate();
+
+CREATE OR REPLACE FUNCTION validate_engineering_observation_transition() RETURNS trigger AS $
+DECLARE
+    v_current_state TEXT;
+BEGIN
+    PERFORM pg_advisory_xact_lock(hashtext(NEW.observation_id::TEXT), 2);
+    SELECT to_state
+      INTO v_current_state
+      FROM engineering_observation_events
+     WHERE observation_id = NEW.observation_id
+     ORDER BY created_at DESC, event_id DESC
+     LIMIT 1;
+
+    IF NOT FOUND THEN
+        v_current_state := 'new';
+    END IF;
+
+    IF NEW.from_state <> v_current_state THEN
+        RAISE EXCEPTION 'engineering observation state conflict: expected %, got %',
+            v_current_state, NEW.from_state;
+    END IF;
+
+    IF NOT (
+        (v_current_state = 'new' AND NEW.to_state = 'pending')
+        OR (v_current_state = 'pending' AND NEW.to_state IN ('acknowledged', 'rejected'))
+    ) THEN
+        RAISE EXCEPTION 'invalid engineering observation transition: % -> %',
+            v_current_state, NEW.to_state;
+    END IF;
+
+    IF NEW.to_state = 'pending' AND NEW.decision_id IS NOT NULL THEN
+        RAISE EXCEPTION 'pending engineering observation cannot contain a decision ID';
+    END IF;
+    IF NEW.to_state = 'acknowledged' AND NEW.decision_id IS NULL THEN
+        RAISE EXCEPTION 'acknowledged engineering observation requires a decision ID';
+    END IF;
+    RETURN NEW;
+END;
+$ LANGUAGE plpgsql;
+
+CREATE TRIGGER engineering_observation_transition_guard
+BEFORE INSERT ON engineering_observation_events
+FOR EACH ROW EXECUTE FUNCTION validate_engineering_observation_transition();
+
 DO $decision_roles$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_decision_runtime') THEN

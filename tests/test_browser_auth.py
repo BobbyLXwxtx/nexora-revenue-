@@ -18,6 +18,8 @@ def test_dashboard_uses_pinned_msalauth_pkce_client_and_session_cache() -> None:
     assert 'cacheLocation: "sessionStorage"' in auth
     assert "localStorage" not in auth
     assert "clientSecret" not in auth
+    assert "must_use_https_outside_loopback" in auth
+    assert "must_not_contain_credentials_query_or_fragment" in auth
     assert 'Authorization: "Bearer " + token' in source
 
 

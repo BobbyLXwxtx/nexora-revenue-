@@ -51,8 +51,8 @@
   </nav>
   <main id="view-overview" class="grid panel active">
     <article class="card metric"><div class="label">Latest CI verification</div><div class="value">PASS</div><div class="note">Run #46272148690 · GitHub Actions</div></article>
-    <article class="card metric"><div class="label">PostgreSQL migrations</div><div class="value">15</div><div class="note">Applied and replay-tested in CI</div></article>
-    <article class="card metric"><div class="label">Service security roles</div><div class="value">4</div><div class="note">ACL and runtime identity checks passed in CI</div></article>
+    <article class="card metric"><div class="label">PostgreSQL migrations</div><div class="value">16</div><div class="note">Includes decision and swarm ledger migration; branch CI pending</div></article>
+    <article class="card metric"><div class="label">Service security roles</div><div class="value">5</div><div class="note">Includes isolated decision-ledger runtime role; branch CI pending</div></article>
     <article class="card metric"><div class="label">Production resources</div><div class="value">0</div><div class="note">No Azure resources provisioned</div></article>
 
     <section class="card section">
@@ -62,6 +62,7 @@
       <div class="service"><div><strong>Microsoft 365 / Outlook</strong><small>Governed email drafts; no sending route implemented</small></div><span class="state pending">NOT CONNECTED</span></div>
       <div class="service"><div><strong>Identity / Entra ID</strong><small>JWT validation integration prepared; tenant and app identities pending</small></div><span class="state pending">NOT CONFIGURED</span></div>
       <div class="service"><div><strong>Azure hosting</strong><small>Deployment-disabled infrastructure baseline; no cloud resources</small></div><span class="state pending">NOT PROVISIONED</span></div>
+      <div class="service"><div><strong>Decision authority & engineering swarm</strong><small>Weighted confidence/risk engine, five-role consensus, safe assumption registry, append-only work ledger and scheduler-neutral cycle coordinator</small></div><span class="state pending">CODED · CI PENDING</span></div>
       <div class="service"><div><strong>Payments</strong><small>Explicitly excluded from the product and repository scope</small></div><span class="state">EXCLUDED</span></div>
     </section>
 
@@ -76,6 +77,9 @@
       <div class="gate"><span class="dot"></span><span>Live database and distinct service login principals</span></div>
       <div class="gate"><span class="dot"></span><span>Entra tenant, identity assignments, and secret manager</span></div>
       <div class="gate"><span class="dot"></span><span>Alberta privacy / telecom review and activation approvals</span></div>
+      <div class="gate"><span class="dot green"></span><span>Decision authority and five-role consensus engine implemented; CI pending</span></div>
+      <div class="gate"><span class="dot green"></span><span>Append-only assumptions, cycle and work-item ledger migration authored; CI pending</span></div>
+      <div class="gate"><span class="dot"></span><span>15-minute scheduler, event source and approved agent/action worker host</span></div>
       <div class="gate"><span class="dot"></span><span>Authorized sandbox and operational readiness</span></div>
     </aside>
 
@@ -87,7 +91,9 @@
       <div class="activity"><time>29 Nov 2026</time><strong>Twilio inbound ASGI integration verified</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Runtime service identity checks verified against an isolated PostgreSQL login</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Authenticated, role-scoped CRM metrics API and PostgreSQL aggregation integration verified</strong><span class="state ready">CI PASS</span></div>
-      <div class="activity"><time>Next</time><strong>Authenticated service-principal onboarding and runtime identity verification</strong><span class="state pending">IN PROGRESS</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Decision authority, confidence/risk routing and five-role consensus implemented</strong><span class="state pending">CI PENDING</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Persistent assumption, cycle and self-healing work-item ledger added</strong><span class="state pending">CI PENDING</span></div>
+      <div class="activity"><time>Next</time><strong>Provision scheduler, event host and trusted engineering action adapters</strong><span class="state pending">NOT DEPLOYED</span></div>
     </section>
   </main>
   <section id="view-crm" class="panel" aria-labelledby="crm-heading">

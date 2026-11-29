@@ -38,9 +38,23 @@ class PolicyEngine:
         if not evidence.policy_id or not evidence.version or not evidence.subject_id:
             return PolicyResult(Decision.DENY, "policy_identity_incomplete")
         if evidence.status != "approved":
-            return PolicyResult(Decision.DENY, "policy_not_approved", evidence.policy_id, evidence.version)
+            return PolicyResult(
+                Decision.DENY, "policy_not_approved", evidence.policy_id, evidence.version
+            )
         if not evidence.action:
-            return PolicyResult(Decision.DENY, "action_missing", evidence.policy_id, evidence.version)
-        if not (evidence.compliance_validated and evidence.budget_validated and evidence.data_validated):
-            return PolicyResult(Decision.DENY, "mandatory_validation_missing", evidence.policy_id, evidence.version)
+            return PolicyResult(
+                Decision.DENY, "action_missing", evidence.policy_id, evidence.version
+            )
+        validations_present = (
+            evidence.compliance_validated
+            and evidence.budget_validated
+            and evidence.data_validated
+        )
+        if not validations_present:
+            return PolicyResult(
+                Decision.DENY,
+                "mandatory_validation_missing",
+                evidence.policy_id,
+                evidence.version,
+            )
         return PolicyResult(Decision.ALLOW, "validated", evidence.policy_id, evidence.version)

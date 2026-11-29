@@ -50,6 +50,8 @@ jobs:
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE nexora_crm_ci LOGIN PASSWORD 'ci-only-identity-test-password' NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT nexora_crm_api TO nexora_crm_ci"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE nexora_decision_ci LOGIN PASSWORD 'ci-only-decision-identity-password' NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT nexora_decision_runtime TO nexora_decision_ci"
       - name: Unit and database integration tests
         run: pytest
       - name: Verify migration replay is idempotent

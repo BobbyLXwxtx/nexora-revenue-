@@ -16,7 +16,7 @@ Lead creation is performed by the signed Twilio inbound path. The API exposes no
 
 ## Authentication
 
-`integrations/crm/identity.py` validates Microsoft Entra access tokens using RS256, cached tenant JWKS, exact issuer, audience, tenant ID, and expiry. It maps the verified `oid`/subject and Entra app-role claims into a CRM actor. Request JSON and arbitrary headers cannot supply actor identity or roles.
+`integrations/crm/identity.py` validates Microsoft Entra access tokens using RS256, cached tenant JWKS, exact issuer, audience, tenant ID, expiry, and the `azp` authorized-party claim against `NEXORA_ENTRA_ALLOWED_CLIENT_IDS`. Unknown app roles are rejected rather than silently accepted. It maps the verified `oid`/subject and Entra app-role claims into a CRM actor. Request JSON and arbitrary headers cannot supply actor identity or roles.
 
 The Entra app registration must expose the CRM API audience and define the following app roles:
 
@@ -30,7 +30,7 @@ The Entra app registration must expose the CRM API audience and define the follo
 
 Assign roles only through separately approved identity governance. Sales representatives are restricted to their assigned lead queue and assigned lead records. Managers can reassign leads. Read-only analysts can list summary fields but cannot retrieve personal lead details or update records. Every list, detail, and update operation is audited.
 
-The Entra API audience is configured separately as `NEXORA_ENTRA_CRM_API_CLIENT_ID`; the Microsoft Graph client application uses `NEXORA_ENTRA_CLIENT_ID`. They are not assumed to be the same registration.
+The Entra API audience is configured separately as `NEXORA_ENTRA_CRM_API_CLIENT_ID`; the comma-separated `NEXORA_ENTRA_ALLOWED_CLIENT_IDS` setting restricts which client applications may call the API. The allowlist must contain only approved application IDs and must be reviewed when an app is added or retired.  the Microsoft Graph client application uses `NEXORA_ENTRA_CLIENT_ID`. They are not assumed to be the same registration.
 
 ## Database and security boundary
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -84,6 +85,11 @@ def test_decision_ledger_records_decision_assumption_and_hash_chained_audit() ->
     with _decision_connection() as connection:
         ledger = PostgresDecisionLedger(connection)
         ledger.record_decision(request=request, result=result)
+        ledger.record_decision(request=request, result=result)
+        with pytest.raises(ValueError, match="different_content"):
+            ledger.record_decision(
+                request=replace(request, cost_score=6), result=result
+            )
         assumption = AssumptionRecord.create(
             decision_id=request.decision_id,
             topic="local-dashboard-chart-library",
@@ -97,6 +103,11 @@ def test_decision_ledger_records_decision_assumption_and_hash_chained_audit() ->
             created_by="engineering-agent",
         )
         ledger.record_assumption(record=assumption)
+        ledger.record_assumption(record=assumption)
+        with pytest.raises(ValueError, match="different_content"):
+            ledger.record_assumption(
+                record=replace(assumption, reason="Different assumption text")
+            )
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT recommendation, confidence_score, risk_score "
@@ -110,8 +121,18 @@ def test_decision_ledger_records_decision_assumption_and_hash_chained_audit() ->
             )
             assert cursor.fetchone() == (
                 "local-dashboard-chart-library",
-                "docs/architecture/ADR-0001-modular-monolith.md",
+                "approved:docs/architecture/ADR-0001-modular-monolith.md",
             )
+        cursor.execute(
+            """
+            SELECT COUNT(*) FROM audit_events
+             WHERE source_system = 'nexora-decision-engine'
+               AND event_type IN ('decision.evaluated', 'decision.assumption_recorded')
+               AND (payload->>'decision_id') = %s
+            """,
+            (request.decision_id,),
+        )
+        assert cursor.fetchone()[0] == 2
         assert ledger._audit.verify() is True
 
 
@@ -164,8 +185,9 @@ def test_work_items_are_idempotent_and_state_transitions_are_finite() -> None:
         )
         with pytest.raises(ValueError, match="different_content"):
             ledger.create_work_item(**{**kwargs, "title": "Changed title"})
+        transition_event_id = str(uuid4())
         ledger.record_work_item_transition(
-            event_id=str(uuid4()),
+            event_id=transition_event_id,
             work_item_id=work_id,
             from_state="queued",
             to_state="triaged",
@@ -174,8 +196,28 @@ def test_work_items_are_idempotent_and_state_transitions_are_finite() -> None:
             policy_version_id=POLICY,
             artifact_digest=DIGEST,
         )
-        assert ledger._audit.verify() is True
+        ledger.record_work_item_transition(
+            event_id=transition_event_id,
+            work_item_id=work_id,
+            from_state="queued",
+            to_state="triaged",
+            actor_id="engineering-program-manager",
+            evidence_ref="triage:run-1",
+            policy_version_id=POLICY,
+            artifact_digest=DIGEST,
+        )
         import psycopg
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT COUNT(*) FROM engineering_work_item_events
+                 WHERE event_id = %s
+                """,
+                (transition_event_id,),
+            )
+            assert cursor.fetchone()[0] == 1
+        assert ledger._audit.verify() is True
 
         with pytest.raises(psycopg.errors.RaiseException, match="state conflict"):
             ledger.record_work_item_transition(
@@ -202,6 +244,18 @@ def test_cycle_run_is_persisted_as_an_immutable_record() -> None:
             policy_version_id=POLICY,
             started_at=started,
             completed_at=completed,
+            status="completed",
+            observations_reviewed=12,
+            decisions_recorded=8,
+            work_items_ensured=3,
+            summary={"source": "synthetic-ci", "new_work_types": ["test_gap"]},
+        )
+        ledger.record_cycle(
+            cycle_id=cycle_id,
+            trigger_source="interval",
+            policy_version_id=POLICY,
+            started_at=started - timedelta(seconds=5),
+            completed_at=completed + timedelta(seconds=5),
             status="completed",
             observations_reviewed=12,
             decisions_recorded=8,

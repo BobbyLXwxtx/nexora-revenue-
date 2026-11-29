@@ -77,6 +77,7 @@ class OutlookDraftASGI:
             required = {
                 "recipient",
                 "purpose",
+                "lead_id",
                 "template_key",
                 "template_version",
                 "variables",
@@ -98,6 +99,7 @@ class OutlookDraftASGI:
                     actor=actor,
                     recipient=payload["recipient"],
                     purpose=payload["purpose"],
+                    lead_id=payload["lead_id"],
                     template_key=payload["template_key"],
                     template_version=payload["template_version"],
                     variables=variables,

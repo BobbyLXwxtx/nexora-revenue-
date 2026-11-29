@@ -17,6 +17,7 @@ def test_entra_resolver_verifies_expected_tenant_audience_and_role_claims() -> N
         "exp": (datetime.now(UTC) + timedelta(minutes=5)).timestamp(),
         "iss": issuer,
         "aud": client,
+        "azp": "approved-spa-client",
         "tid": tenant,
         "roles": ["SALES_REPRESENTATIVE"],
     }
@@ -31,6 +32,7 @@ def test_entra_resolver_verifies_expected_tenant_audience_and_role_claims() -> N
     resolver = EntraJWTActorResolver(
         tenant_id=tenant,
         client_id=client,
+        allowed_client_ids={"approved-spa-client"},
         key_resolver=lambda token: "synthetic-public-key",
         jwt_decoder=decoder,
     )
@@ -84,3 +86,50 @@ def test_entra_resolver_rejects_missing_or_invalid_bearer_token() -> None:
     )
     with pytest.raises(PermissionError, match="bearer_token_required"):
         resolver.resolve("Basic token")
+
+def test_entra_resolver_rejects_unapproved_client_application() -> None:
+    tenant = "tenant-guid"
+    client = "crm-api-client"
+    claims = {
+        "oid": "user-object-id",
+        "sub": "subject-id",
+        "exp": (datetime.now(UTC) + timedelta(minutes=5)).timestamp(),
+        "iss": f"https://login.microsoftonline.com/{tenant}/v2.0",
+        "aud": client,
+        "azp": "unapproved-client",
+        "tid": tenant,
+        "roles": ["SALES_MANAGER"],
+    }
+    resolver = EntraJWTActorResolver(
+        tenant_id=tenant,
+        client_id=client,
+        allowed_client_ids={"approved-spa-client"},
+        key_resolver=lambda token: "key",
+        jwt_decoder=lambda token, key, **kwargs: claims,
+    )
+    with pytest.raises(PermissionError, match="claims_invalid"):
+        resolver.resolve("Bearer synthetic-token")
+
+
+def test_entra_resolver_rejects_unknown_role_claim() -> None:
+    tenant = "tenant-guid"
+    client = "crm-api-client"
+    claims = {
+        "oid": "user-object-id",
+        "sub": "subject-id",
+        "exp": (datetime.now(UTC) + timedelta(minutes=5)).timestamp(),
+        "iss": f"https://login.microsoftonline.com/{tenant}/v2.0",
+        "aud": client,
+        "azp": "approved-spa-client",
+        "tid": tenant,
+        "roles": ["SUPER_ADMIN"],
+    }
+    resolver = EntraJWTActorResolver(
+        tenant_id=tenant,
+        client_id=client,
+        allowed_client_ids={"approved-spa-client"},
+        key_resolver=lambda token: "key",
+        jwt_decoder=lambda token, key, **kwargs: claims,
+    )
+    with pytest.raises(PermissionError, match="claims_invalid"):
+        resolver.resolve("Bearer synthetic-token")

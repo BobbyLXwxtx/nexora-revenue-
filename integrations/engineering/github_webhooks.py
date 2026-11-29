@@ -283,9 +283,11 @@ class PostgresGitHubReceiptRepository:
                                source_ref, commit_sha, outcome, payload_sha256,
                                sanitized_payload
                           FROM engineering_external_event_receipts
-                         WHERE delivery_id = %s
+                         WHERE delivery_id = %s OR payload_sha256 = %s
+                         ORDER BY (delivery_id = %s) DESC
+                         LIMIT 1
                         """,
-                        (delivery_uuid,),
+                        (delivery_uuid, body_digest, delivery_uuid),
                     )
                     existing = cursor.fetchone()
                     if existing is None or tuple(existing) != expected:

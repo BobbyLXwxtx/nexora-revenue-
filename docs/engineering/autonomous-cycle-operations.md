@@ -18,7 +18,7 @@ runner = ContinuousCycleRunner(
 cycle_result = runner.run_once(trigger_source="interval")
 ```
 
-The runner is scheduler-neutral; this example is an integration contract, not a deployed service or a credential-bearing startup script.
+The runner is scheduler-neutral; this example is an integration contract, not a deployed service or a credential-bearing startup script. The repository includes a one-shot host command, `python -m control_plane.continuous_cycle_cli`, which builds the PostgreSQL ledger and inbox adapters from `NEXORA_DECISION_DATABASE_URL` and evaluates one bounded batch.
 
 ## Cycle sequence
 
@@ -40,7 +40,9 @@ A production host should provide:
 - separate worker identities for observation, decision, task, review, and execution functions;
 - scheduler/worker health checks, dead-letter alerts and duplicate-delivery tests.
 
-The current NEXORA repository does not have a deployed scheduler, event bus, agent cluster, worker host, or action executor. Do not claim continuous operation until those services are provisioned, monitored, and independently tested.
+The current NEXORA repository now includes an append-only PostgreSQL engineering-event inbox. Only registered event topics are accepted; each event is tied to a policy version and artifact digest, deduplicated by publisher key, and acknowledged through an append-only state event after the cycle record is persisted. A session-level PostgreSQL advisory lock allows one active cycle runner per database; if another runner is active, the second invocation fails explicitly. If a process crashes, PostgreSQL releases its session lock and unacknowledged observations remain pending. The queue does not provide external event-bus delivery or a scheduler by itself.
+
+The one-shot CLI is ready to be invoked by a host scheduler every 15 minutes, but the current NEXORA repository does not have a deployed scheduler, event bus, agent cluster, worker host, or action executor. Do not claim continuous operation until those services are provisioned, monitored, and independently tested.
 
 ## Safe failure behavior
 
@@ -55,7 +57,7 @@ The current NEXORA repository does not have a deployed scheduler, event bus, age
 ## Operational acceptance criteria
 
 Before activating a scheduled runner, verify:
-- duplicate event delivery produces one stable work item;
+- duplicate event delivery produces one stable inbox observation and one stable work item;
 - failed writes leave observations pending;
 - decision, assumption, work-item and audit records persist atomically where required;
 - state transitions are finite and append-only;

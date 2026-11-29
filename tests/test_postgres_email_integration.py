@@ -223,6 +223,7 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
             template=loaded,
             recipient=recipient,
             consent_id=str(consent_id),
+            purpose="requested_service_follow_up",
             requested_by="sales-rep-1",
         )
         assert first.status == "reserved"
@@ -232,6 +233,7 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
             template=loaded,
             recipient=recipient,
             consent_id=str(consent_id),
+            purpose="requested_service_follow_up",
             requested_by="sales-rep-1",
         )
         assert replay.status == "pending"
@@ -256,6 +258,7 @@ def test_email_consent_template_and_outbox_are_governed_and_idempotent() -> None
             template=loaded,
             recipient=recipient,
             consent_id=str(consent_id),
+            purpose="requested_service_follow_up",
             requested_by="sales-rep-1",
         )
         assert completed.status == "created"

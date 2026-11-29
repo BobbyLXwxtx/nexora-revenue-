@@ -55,6 +55,10 @@ class AssumptionRecord:
             or not 80 <= self.confidence_score <= 100
         ):
             raise ValueError("assumption_confidence_must_be_80_to_100")
+        if len(self.artifact_digest) != 64 or any(
+            char not in "0123456789abcdef" for char in self.artifact_digest
+        ):
+            raise ValueError("assumption_artifact_digest_must_be_sha256")
         if self.created_at.tzinfo is None:
             raise ValueError("assumption_timestamp_must_be_timezone_aware")
 

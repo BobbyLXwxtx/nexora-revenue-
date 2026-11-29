@@ -70,7 +70,12 @@ def test_persistent_workflow_transition_is_atomic_and_versioned() -> None:
                      definition, checksum_sha256)
                 VALUES (%s, %s, '1.0.0', 'approved', %s, %s)
                 """,
-                (definition_id, f"test-{definition_id}", Jsonb({"states": ["requested"]}), "a" * 64),
+                (
+                    definition_id,
+                    f"test-{definition_id}",
+                    Jsonb({"states": ["requested"]}),
+                    "a" * 64,
+                ),
             )
             cursor.execute(
                 """

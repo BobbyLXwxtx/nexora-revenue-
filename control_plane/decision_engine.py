@@ -357,7 +357,7 @@ class DecisionEngine:
             exposures.add(RiskExposure.FINANCIAL_TRANSACTION)
         if request.action is ActionType.PAYMENT:
             exposures.add(RiskExposure.PAYMENT_SYSTEM)
-        if request.action in {ActionType.IDENTITY_CONFIGURATION, ActionType.PRODUCTION_DEPLOYMENT}:
+        if request.action is ActionType.IDENTITY_CONFIGURATION:
             exposures.add(RiskExposure.AUTHENTICATION_SYSTEM)
         if request.action is ActionType.SECURITY_CONFIGURATION:
             exposures.add(RiskExposure.SECURITY_CONTROL)
@@ -381,7 +381,7 @@ class DecisionEngine:
             required.update({"tests", "code_review", "dependency_scan", "branch_protection"})
         elif action is ActionType.PRODUCTION_DEPLOYMENT:
             required.update(
-                {"tests", "rollback", "release_authorization", "branch_protection"}
+                {"tests", "rollback", "release_authorization", "branch_protection", "human_approval"}
             )
         elif action is ActionType.SECURITY_CONFIGURATION:
             required.update({"tests", "security_board_approval", "human_approval"})
@@ -592,12 +592,15 @@ class DecisionEngine:
                 request, confidence_score, risk_score, recommendation, allowed, True,
                 False, approvals, len(votes), reasons, (), priority, 100
             )
-        if action is ActionType.CODE_GENERATION and (
-            confidence_score < 90 or risk_score > 25
-        ):
-            recommendation = Recommendation.CONSENSUS_REVIEW
-            allowed = False
-            reasons.append("code_generation_threshold_requires_confidence_90_and_risk_25_or_lower")
+        if action is ActionType.CODE_GENERATION:
+            if confidence_score >= 90 and risk_score <= 25:
+                recommendation = Recommendation.EXECUTE_WITH_VALIDATION
+                allowed = True
+                reasons.append("code_generation_requires_post_generation_validation")
+            else:
+                recommendation = Recommendation.CONSENSUS_REVIEW
+                allowed = False
+                reasons.append("code_generation_threshold_requires_confidence_90_and_risk_25_or_lower")
         elif confidence_score >= 95 and risk_score <= 20:
             recommendation = Recommendation.EXECUTE
             allowed = True

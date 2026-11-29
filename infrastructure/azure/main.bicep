@@ -169,7 +169,7 @@ resource apiApp 'Microsoft.Web/sites@2023-12-01' = if (deployResources) {
   }
 }
 
-resource cycleAcr 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = if (deployResources && enableCycleJob) {
+resource cycleAcr 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
   name: cycleJobAcrName
 }
 

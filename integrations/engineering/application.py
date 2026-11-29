@@ -20,7 +20,7 @@ def create_app(environ: Mapping[str, str] | None = None):
     required = (
         "NEXORA_GITHUB_WEBHOOK_SECRET",
         "NEXORA_GITHUB_WEBHOOK_REPOSITORY",
-        "NEXORA_ENGINEERING_INGRESS_DATABASE_URL",
+        "NEXORA_ENGINEERING_INGRESS_AUTH_MODE",
     )
     missing = [key for key in required if not settings.get(key)]
     if missing:
@@ -30,17 +30,16 @@ def create_app(environ: Mapping[str, str] | None = None):
     if len(secret.encode("utf-8")) < 32:
         raise RuntimeError("github_webhook_secret_must_be_at_least_32_bytes")
     repository_name = settings["NEXORA_GITHUB_WEBHOOK_REPOSITORY"]
-    dsn = settings["NEXORA_ENGINEERING_INGRESS_DATABASE_URL"]
 
     @contextmanager
     def receipt_scope() -> Iterator:
-        import psycopg
-
+        from integrations.shared.postgres_connection import connect_event_ingress_database
         from integrations.engineering.github_webhooks import (
             PostgresGitHubReceiptRepository,
         )
 
-        with psycopg.connect(dsn, connect_timeout=10) as connection:
+        connection = connect_event_ingress_database(settings)
+        with connection:
             yield PostgresGitHubReceiptRepository(connection)
 
     return GitHubEngineeringWebhookASGI(

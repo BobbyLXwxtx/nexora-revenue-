@@ -9,8 +9,8 @@ from datetime import date, datetime
 from typing import Protocol
 from urllib.parse import parse_qs
 
-from integrations.crm.service import CRMAccessDenied, CRMActor, CRMLeadService
 from integrations.crm.postgres import CRMLeadVersionConflict
+from integrations.crm.service import CRMAccessDenied, CRMActor, CRMLeadService
 
 ASGISend = Callable[[dict[str, object]], Awaitable[None]]
 ASGIReceive = Callable[[], Awaitable[dict[str, object]]]

@@ -9,8 +9,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
+import json
 from typing import Any, Protocol
-from uuid import NAMESPACE_URL, uuid4, uuid5
+from uuid import NAMESPACE_URL, uuid5
 
 from control_plane.assumptions import AssumptionRecord
 from control_plane.decision_engine import (
@@ -33,6 +34,8 @@ class CycleObservation:
             raise ValueError("cycle_observation_identity_required")
         if any(item.decision_id != self.request.decision_id for item in self.assumptions):
             raise ValueError("assumption_must_reference_observation_decision")
+        if any(not item.source_ref.startswith("approved:") for item in self.assumptions):
+            raise ValueError("assumption_source_must_be_approved_internal_evidence")
         if any(
             item.policy_version_id != self.request.policy_version_id
             or item.artifact_digest != self.request.artifact_digest
@@ -157,7 +160,7 @@ class ContinuousCycleRunner:
         if len(observation_ids) != len(set(observation_ids)):
             raise RuntimeError("cycle_source_returned_duplicate_observations")
         if observations:
-            cycle_identity = "|".join(
+            batch_identity = "|".join(
                 (
                     trigger_source,
                     *sorted(
@@ -169,8 +172,7 @@ class ContinuousCycleRunner:
         else:
             bucket_minute = (started_at.minute // 15) * 15
             bucket = started_at.replace(minute=bucket_minute, second=0, microsecond=0)
-            cycle_identity = f"{trigger_source}:empty:{bucket.isoformat()}"
-        cycle_id = str(uuid5(NAMESPACE_URL, "nexora-cycle:" + cycle_identity))
+            batch_identity = f"{trigger_source}:empty:{bucket.isoformat()}"
 
         decisions_recorded = 0
         assumptions_recorded = 0
@@ -233,8 +235,8 @@ class ContinuousCycleRunner:
                                     "execution_reconciliation",
                                     "Reconcile an incomplete or ambiguous engineering action",
                                     execution.summary or (
-                                    "The execution adapter did not confirm completion."
-                                ),
+                                        "The execution adapter did not confirm completion."
+                                    ),
                                 )
                             )
                             work_items_created += 1
@@ -265,6 +267,22 @@ class ContinuousCycleRunner:
         policy_version_id = (
             observations[0].request.policy_version_id if observations else "no-policy-observed"
         )
+        cycle_fingerprint = sha256(
+            json.dumps(
+                {
+                    "status": status,
+                    "summary": summary,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+        cycle_id = str(
+            uuid5(
+                NAMESPACE_URL,
+                f"nexora-cycle:{batch_identity}:{cycle_fingerprint}",
+            )
+        )
         self._ledger.record_cycle(
             cycle_id=cycle_id,
             trigger_source=trigger_source,
@@ -277,6 +295,17 @@ class ContinuousCycleRunner:
             work_items_created=work_items_created,
             summary=summary,
         )
+        for observation_id, decision_id in acknowledgements:
+            try:
+                self._source.acknowledge(
+                    observation_id=observation_id,
+                    decision_id=decision_id,
+                )
+            except Exception as exc:
+                failures.append(
+                    f"{observation_id}:acknowledgement_{type(exc).__name__}"
+                )
+        final_status = "partial" if failures and status == "completed" else status
         return CycleResult(
             cycle_id=cycle_id,
             observations_reviewed=len(observations),
@@ -285,7 +314,7 @@ class ContinuousCycleRunner:
             work_items_created=work_items_created,
             executions_completed=executions_completed,
             failures=tuple(failures),
-            status=status,
+            status=final_status,
         )
 
     def _follow_up_items(

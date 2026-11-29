@@ -44,7 +44,8 @@ The API is disabled unless `NEXORA_CRM_API_ENABLED=true` and the database, Entra
 2. Configure the exact API audience and app roles; assign roles to formally appointed people.
 3. Configure the approved database and separate runtime/audit DB privileges.
 4. Place encryption and fingerprint keys in a secret manager.
-5. Complete Alberta PIPA privacy review, retention policy, access review, and security testing.
-6. Run synthetic integration tests, then a separately authorized internal pilot.
+5. Implement and populate an approved Entra user registry so owner assignments can be validated against active users; current owner IDs are not yet checked against a synchronized directory.
+6. Complete Alberta PIPA privacy review, retention policy, access review, and security testing.
+7. Run synthetic integration tests, then a separately authorized internal pilot.
 
 No live API endpoint is deployed or enabled. Entra tenant creation, role assignments, Azure provisioning, and production deployment remain separate approvals.

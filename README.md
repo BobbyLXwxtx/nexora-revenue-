@@ -30,17 +30,17 @@ Requires Python 3.12+ and PostgreSQL 16 for database integration tests.
 ```powershell
 py -3.12 -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
-python -m pip install -e ".[dev,postgres,server,microsoft365]"
+python -m pip install -e ".[dev,postgres,server,microsoft365,identity]"
 python -m control_plane.migrations
 pytest
 ```
 
-The Twilio ASGI entry point is `integrations.twilio.application:app`. It returns HTTP 503 while `NEXORA_TWILIO_ENABLED=false`. Do not enable it until the activation gates in the runbook are approved and all required secrets and database access are configured. When separately authorized for a local integration test, run:
+The unified ASGI entry point is `integrations.application:app`. CRM API and Twilio routes return HTTP 503 while their respective `NEXORA_CRM_API_ENABLED` and `NEXORA_TWILIO_ENABLED` flags are false. Outlook draft creation remains a service adapter, not a public route. Do not enable any integration until its activation gates are approved and all required secrets and database access are configured. When separately authorized for a local integration test, run:
 
 ```powershell
-uvicorn integrations.twilio.application:app --host 127.0.0.1 --port 8000
+uvicorn integrations.application:app --host 127.0.0.1 --port 8000
 ```
 
 Never expose the local development server publicly. Use a secret manager for the Twilio auth token, AES-256 CRM encryption key, and separate HMAC fingerprint key. Do not put real secrets in `.env.example`.
 
-See the [Outlook draft integration](docs/integrations/microsoft365-outlook.md), [Azure infrastructure baseline](infrastructure/azure/README.md), [Twilio inbound voice runbook](docs/integrations/twilio-inbound-voice.md), [Zero-Drift Governance](docs/governance/zero-drift-policy.md), [ADR-0001](docs/architecture/ADR-0001-modular-monolith.md), [ADR-0002](docs/architecture/ADR-0002-twilio-inbound-voice.md), and the [Twilio inbound voice runbook](docs/integrations/twilio-inbound-voice.md).
+See the [Internal CRM API](docs/integrations/crm-api.md), [Outlook draft integration](docs/integrations/microsoft365-outlook.md), [Azure infrastructure baseline](infrastructure/azure/README.md), [Twilio inbound voice runbook](docs/integrations/twilio-inbound-voice.md), [Zero-Drift Governance](docs/governance/zero-drift-policy.md), [ADR-0001](docs/architecture/ADR-0001-modular-monolith.md), [ADR-0002](docs/architecture/ADR-0002-twilio-inbound-voice.md), and the [Twilio inbound voice runbook](docs/integrations/twilio-inbound-voice.md).

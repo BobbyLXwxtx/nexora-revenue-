@@ -62,6 +62,8 @@ class CycleSource(Protocol):
 
     def acknowledge(self, *, observation_id: str, decision_id: str) -> None: ...
 
+    def release(self) -> None: ...
+
 
 class DecisionLedger(Protocol):
     def record_decision(
@@ -152,6 +154,14 @@ class ContinuousCycleRunner:
         self._max_observations = max_observations
 
     def run_once(self, *, trigger_source: str = "interval") -> CycleResult:
+        try:
+            return self._run_cycle(trigger_source=trigger_source)
+        finally:
+            release = getattr(self._source, "release", None)
+            if callable(release):
+                release()
+
+    def _run_cycle(self, *, trigger_source: str) -> CycleResult:
         if trigger_source not in {"interval", "event", "manual_replay"}:
             raise ValueError("cycle_trigger_source_invalid")
         started_at = datetime.now(UTC)

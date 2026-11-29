@@ -179,7 +179,8 @@ class ContinuousCycleRunner:
                                 result,
                                 "execution_adapter",
                                 "Connect a registered, approval-rechecking action handler",
-                                "The decision is eligible for execution but no trusted runtime adapter is connected.",
+                                ("The decision is eligible for execution but no trusted runtime adapter "
+                                    "is connected."),
                             )
                         )
                         work_items_created += int(inserted)
@@ -196,7 +197,9 @@ class ContinuousCycleRunner:
                                     result,
                                     "execution_reconciliation",
                                     "Reconcile an incomplete or ambiguous engineering action",
-                                    execution.summary or "The execution adapter did not confirm completion.",
+                                    execution.summary or (
+                                    "The execution adapter did not confirm completion."
+                                ),
                                 )
                             )
                             work_items_created += int(inserted)
@@ -206,11 +209,16 @@ class ContinuousCycleRunner:
                     decision_id=observation.request.decision_id,
                 )
             except Exception as exc:
-                # Keep the observation pending for an idempotent retry. Do not log payloads or secrets.
+                # Keep the observation pending for an idempotent retry.
+                # Do not log payloads or secrets.
                 failures.append(f"{observation.observation_id}:{type(exc).__name__}")
 
         completed_at = datetime.now(UTC)
-        status = "failed" if failures and not decisions_recorded else "partial" if failures else "completed"
+        status = (
+            "failed" if failures and not decisions_recorded
+            else "partial" if failures
+            else "completed"
+        )
         summary = {
             "observations_reviewed": len(observations),
             "decisions_recorded": decisions_recorded,
@@ -260,7 +268,10 @@ class ContinuousCycleRunner:
                     result,
                     "evidence",
                     title,
-                    f"Decision {result.decision_id} cannot proceed until gate '{gate}' is validated by its trusted owner.",
+                    (
+                        f"Decision {result.decision_id} cannot proceed until gate "
+                        f"'{gate}' is validated by its trusted owner."
+                    ),
                     discriminator=gate,
                 )
             )
@@ -272,7 +283,10 @@ class ContinuousCycleRunner:
                     result,
                     "human_approval",
                     "Prepare an independent human approval package",
-                    "Collect evidence, impact, rollback and decision provenance. Agents cannot grant this authority.",
+                    (
+                        "Collect evidence, impact, rollback and decision provenance. "
+                        "Agents cannot grant this authority."
+                    ),
                 )
             )
         elif result.recommendation is Recommendation.STOP_AND_ESCALATE:
@@ -282,7 +296,10 @@ class ContinuousCycleRunner:
                     result,
                     "governance_conflict",
                     "Resolve a policy, security or compliance conflict",
-                    "Execution is stopped. Preserve evidence and route to the formally appointed authority.",
+                    (
+                        "Execution is stopped. Preserve evidence and route to the "
+                        "formally appointed authority."
+                    ),
                 )
             )
         elif result.recommendation is Recommendation.CONSENSUS_REVIEW:
@@ -292,7 +309,10 @@ class ContinuousCycleRunner:
                     result,
                     "consensus_review",
                     "Obtain the missing independent swarm consensus",
-                    "The decision is not executable until the required distinct reviewer roles approve the same artifact and policy version.",
+                    (
+                        "The decision is not executable until the required distinct reviewer "
+                        "roles approve the same artifact and policy version."
+                    ),
                 )
             )
         elif result.recommendation is Recommendation.EXECUTIVE_AGENT_REVIEW:
@@ -302,7 +322,10 @@ class ContinuousCycleRunner:
                     result,
                     "executive_agent_review",
                     "Prepare an advisory executive-agent review",
-                    "The review is advisory and cannot grant human, legal, financial or production authority.",
+                    (
+                        "The review is advisory and cannot grant human, legal, financial "
+                        "or production authority."
+                    ),
                 )
             )
         elif result.validation_required and result.execute_allowed:
@@ -312,7 +335,10 @@ class ContinuousCycleRunner:
                     result,
                     "validation",
                     "Validate the autonomous engineering action",
-                    "Run the required unit, integration, security and architecture checks before any merge or release.",
+                    (
+                        "Run the required unit, integration, security and architecture "
+                        "checks before any merge or release."
+                    ),
                 )
             )
         return tuple(items)

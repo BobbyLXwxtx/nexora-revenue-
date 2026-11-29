@@ -43,4 +43,4 @@ The API requires a valid Entra bearer token. This proxy package does not impleme
 6. Add origin allowlisting/CSRF protection if cookie-based authentication is introduced. Bearer-token API calls must remain protected by the API's JWT validation.
 7. Complete penetration testing, image/dependency scanning, backup/restore testing and operational monitoring.
 
-This local Compose stack is a development convenience, not a production-ready security perimeter. No cloud resources, accounts, credentials, or paid services are created by these files.
+CI run #46272148690 successfully built both containers, started the private API and Nginx proxy, verified the dashboard and JavaScript assets over HTTP, and confirmed the default-disabled CRM route returns HTTP 503. This validates the local container path only; it is not a live deployment.\n\nThis local Compose stack is a development convenience, not a production-ready security perimeter. No cloud resources, accounts, credentials, or paid services are created by these files.

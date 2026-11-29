@@ -163,7 +163,7 @@ BEGIN
 
     v_expected_state := CASE v_current_state
         WHEN 'queued' THEN CASE WHEN NEW.to_state IN ('triaged', 'blocked', 'rejected') THEN NEW.to_state END
-        WHEN 'triaged' THEN CASE WHEN NEW.to_state IN ('approved', 'blocked', 'rejected') THEN NEW.to_state END
+        WHEN 'triaged' THEN CASE WHEN NEW.to_state IN ('approved', 'in_progress', 'blocked', 'rejected') THEN NEW.to_state END
         WHEN 'approved' THEN CASE WHEN NEW.to_state IN ('in_progress', 'blocked') THEN NEW.to_state END
         WHEN 'in_progress' THEN CASE WHEN NEW.to_state IN ('validating', 'blocked') THEN NEW.to_state END
         WHEN 'validating' THEN CASE WHEN NEW.to_state IN ('review', 'in_progress', 'rejected') THEN NEW.to_state END

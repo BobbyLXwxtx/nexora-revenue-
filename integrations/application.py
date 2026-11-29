@@ -1,0 +1,41 @@
+"""Unified NEXORA ASGI entry point; each integration remains disabled by default."""
+
+from __future__ import annotations
+
+from integrations.crm.application import create_app as create_crm_app
+from integrations.twilio.application import create_app as create_twilio_app
+
+
+class NEXORAASGI:
+    def __init__(self, *, crm_app, twilio_app) -> None:
+        self._crm_app = crm_app
+        self._twilio_app = twilio_app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope.get("type") != "http":
+            return
+        path = str(scope.get("path", ""))
+        if path == "/crm/leads" or path.startswith("/crm/leads/"):
+            await self._crm_app(scope, receive, send)
+            return
+        if path.startswith("/webhooks/twilio/"):
+            await self._twilio_app(scope, receive, send)
+            return
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 404,
+                "headers": [
+                    (b"content-type", b"text/plain; charset=utf-8"),
+                    (b"cache-control", b"no-store"),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": b"Not Found"})
+
+
+def create_app():
+    return NEXORAASGI(crm_app=create_crm_app(), twilio_app=create_twilio_app())
+
+
+app = create_app()

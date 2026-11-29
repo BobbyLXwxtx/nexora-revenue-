@@ -27,6 +27,8 @@ class FakeRepository:
         return [self.lead]
 
     def get_lead(self, *, lead_id: str):
+        if lead_id == "lead-2":
+            return Lead(Summary(owner_id="rep-2"))
         return self.lead
 
     def update_lead(self, **kwargs):

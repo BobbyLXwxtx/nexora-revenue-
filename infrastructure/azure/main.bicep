@@ -244,7 +244,7 @@ resource cycleAcr 'Microsoft.ContainerRegistry/registries@2023-07-01' existing =
   name: cycleJobAcrName
 }
 
-resource cycleEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = if (deployResources && enableCycleJob) {
+resource cycleEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = if (deployResources && enableCycleJob && createCycleJobIdentity) {
   name: containerAppsEnvironmentName
   location: location
   tags: union(commonTags, {
@@ -265,7 +265,7 @@ resource cycleEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = if (d
   }
 }
 
-resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enableCycleJob && (createCycleJobIdentity || enableCycleJob)) {
+resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enableCycleJob && createCycleJobIdentity) {
   name: cycleJobName
   location: location
   tags: union(commonTags, {
@@ -274,7 +274,7 @@ resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enabl
   identity: {
     type: 'UserAssigned'
     userAssignedIdentities: {
-      '${cycleJobIdentity.id}': {}
+      '${cycleJobIdentity!.id}': {}
     }
   }
   properties: {
@@ -291,7 +291,7 @@ resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enabl
       registries: [
         {
           server: cycleJobAcrServer
-          identity: cycleJobIdentity.id
+          identity: cycleJobIdentity!.id
         }
       ]
     }
@@ -334,7 +334,7 @@ resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enabl
             }
             {
               name: 'NEXORA_AZURE_MANAGED_IDENTITY_CLIENT_ID'
-              value: cycleJobIdentity.properties.clientId
+              value: cycleJobIdentity!.properties.clientId
             }
             {
               name: 'NEXORA_DECISION_DATABASE_SSLROOTCERT'
@@ -367,7 +367,7 @@ resource cycleAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if 
       'Microsoft.Authorization/roleDefinitions',
       '7f951dda-4ed3-4680-a7ca-43fe172d538d'
     )
-    principalId: cycleJobIdentity.properties.principalId
+    principalId: cycleJobIdentity!.properties.principalId
     principalType: 'ServicePrincipal'
   }
 }
@@ -380,9 +380,9 @@ output appInsightsName string = deployResources ? appInsights!.name : ''
 output logWorkspaceName string = deployResources ? workspace!.name : ''
 output githubWebhookEnabled bool = deployResources && enableGithubWebhook
 output apiManagedIdentityPrincipalId string = deployResources ? apiApp!.identity.principalId : ''
-output cycleJobIdentityName string = deployResources && (createCycleJobIdentity || enableCycleJob) ? cycleJobIdentity.name : ''
-output cycleJobIdentityClientId string = deployResources && (createCycleJobIdentity || enableCycleJob) ? cycleJobIdentity.properties.clientId : ''
-output cycleJobIdentityPrincipalId string = deployResources && (createCycleJobIdentity || enableCycleJob) ? cycleJobIdentity.properties.principalId : ''
+output cycleJobIdentityName string = deployResources && (createCycleJobIdentity || enableCycleJob) ? cycleJobIdentity!.name : ''
+output cycleJobIdentityClientId string = deployResources && (createCycleJobIdentity || enableCycleJob) ? cycleJobIdentity!.properties.clientId : ''
+output cycleJobIdentityPrincipalId string = deployResources && (createCycleJobIdentity || enableCycleJob) ? cycleJobIdentity!.properties.principalId : ''
 output autonomousCycleJobEnabled bool = deployResources && enableCycleJob && createCycleJobIdentity
 output autonomousCycleJobName string = deployResources && enableCycleJob && createCycleJobIdentity ? cycleJob!.name : ''
 output autonomousCycleScheduleUtc string = deployResources && enableCycleJob && createCycleJobIdentity ? '*/15 * * * *' : ''

@@ -63,6 +63,7 @@ def test_entra_resolver_rejects_wrong_or_expired_claims(claim, value) -> None:
         "exp": (datetime.now(UTC) + timedelta(minutes=5)).timestamp(),
         "iss": f"https://login.microsoftonline.com/{tenant}/v2.0",
         "aud": client,
+        "azp": "approved-spa-client",
         "tid": tenant,
         "roles": ["SALES_MANAGER"],
     }
@@ -70,6 +71,7 @@ def test_entra_resolver_rejects_wrong_or_expired_claims(claim, value) -> None:
     resolver = EntraJWTActorResolver(
         tenant_id=tenant,
         client_id=client,
+        allowed_client_ids={"approved-spa-client"},
         key_resolver=lambda token: "key",
         jwt_decoder=lambda token, key, **kwargs: claims,
     )
@@ -81,6 +83,7 @@ def test_entra_resolver_rejects_missing_or_invalid_bearer_token() -> None:
     resolver = EntraJWTActorResolver(
         tenant_id="tenant",
         client_id="client",
+        allowed_client_ids={"approved-spa-client"},
         key_resolver=lambda token: "key",
         jwt_decoder=lambda token, key, **kwargs: {},
     )

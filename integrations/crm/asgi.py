@@ -40,8 +40,9 @@ class CRMASGI:
     ) -> None:
         if scope.get("type") != "http":
             return
-        if scope.get("path") != "/crm/leads" and not str(scope.get("path", "")).startswith(
-            "/crm/leads/"
+        if (
+            scope.get("path") not in {"/crm/leads", "/crm/metrics"}
+            and not str(scope.get("path", "")).startswith("/crm/leads/")
         ):
             await self._respond(send, 404, {"error": "not_found"})
             return
@@ -88,6 +89,8 @@ class CRMASGI:
         method = str(scope.get("method", ""))
         try:
             with self._service_factory() as service:
+                if path == "/crm/metrics" and method == "GET":
+                    return 200, service.metrics(actor=actor)
                 if path == "/crm/leads" and method == "GET":
                     query_string = bytes(scope.get("query_string", b"")).decode(
                         "ascii", errors="strict"

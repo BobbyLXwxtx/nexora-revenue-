@@ -23,7 +23,7 @@ class PolicyVersion:
     @classmethod
     def create(
         cls, artifact_key: str, version: str, content: dict[str, Any]
-    ) -> "PolicyVersion":
+    ) -> PolicyVersion:
         if not artifact_key.strip() or not version.strip():
             raise ValueError("policy_identity_required")
         canonical = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)

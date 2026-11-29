@@ -89,8 +89,8 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
             ("crm_leads", "INSERT"): False,
         },
         "nexora_decision_runtime": {
-            ("policy_versions", "SELECT"): True,
-            ("policy_version_activations", "SELECT"): True,
+            ("policy_versions", "SELECT"): False,
+            ("policy_version_activations", "SELECT"): False,
             ("policy_versions", "INSERT"): False,
             ("policy_versions", "UPDATE"): False,
             ("policy_version_activations", "INSERT"): False,
@@ -121,6 +121,30 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
                     assert cursor.fetchone()[0] is expected, (
                         f"{role} unexpected {privilege} on {table}"
                     )
+            allowed_policy_columns = [
+                ("nexora_decision_runtime", "policy_versions", "policy_version_id"),
+                ("nexora_decision_runtime", "policy_versions", "expires_at"),
+                ("nexora_decision_runtime", "policy_version_activations", "activation_id"),
+                ("nexora_decision_runtime", "policy_version_activations", "policy_version_id"),
+                ("nexora_decision_runtime", "policy_version_activations", "effective_at"),
+                ("nexora_decision_runtime", "policy_version_activations", "created_at"),
+            ]
+            for role, table, column in allowed_policy_columns:
+                cursor.execute(
+                    "SELECT has_column_privilege(%s, %s, %s, 'SELECT')",
+                    (role, table, column),
+                )
+                assert cursor.fetchone()[0] is True
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_versions', 'content', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_versions', 'checksum_sha256', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
 
 
 def test_sensitive_column_and_append_only_privileges_are_denied() -> None:

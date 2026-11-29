@@ -1,8 +1,6 @@
 -- NEXORA immutable governance boundary.
 -- Policy versions are append-only. Approved content is never edited in place.
 -- An amendment is a new version plus a separately recorded approval/publication.
-BEGIN;
-
 CREATE OR REPLACE FUNCTION reject_governance_mutation() RETURNS trigger AS $$
 BEGIN
     RAISE EXCEPTION '% is immutable; submit a governed amendment', TG_TABLE_NAME;
@@ -97,4 +95,3 @@ FOR EACH ROW EXECUTE FUNCTION reject_governance_mutation();
 CREATE INDEX idx_policy_activations_version
     ON policy_version_activations (policy_version_id, effective_at DESC);
 
-COMMIT;

@@ -43,7 +43,7 @@ def test_twilio_lead_intake_encrypts_persists_and_deduplicates() -> None:
                 """
                 SELECT caller_e164_ciphertext, dialed_number_ciphertext,
                        enquiry_text_ciphertext, request_fingerprint,
-                       contact_permission_status, status
+                       contact_permission_status, status, owner_id, last_verified_at
                   FROM crm_leads WHERE lead_id = %s
                 """,
                 (lead_id,),
@@ -53,7 +53,12 @@ def test_twilio_lead_intake_encrypts_persists_and_deduplicates() -> None:
             assert b"+14035550100" not in row[0]
             assert b"+14035550200" not in row[1]
             assert b"Synthetic furnace service enquiry" not in row[2]
-            assert row[4:] == ("unknown", "needs_review")
+            assert row[4:7] == (
+                "unknown",
+                "needs_review",
+                "sales-operations-queue",
+            )
+            assert row[7] is None
             cursor.execute(
                 "SELECT count(*) FROM crm_follow_up_tasks WHERE lead_id = %s",
                 (lead_id,),

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
 
-from control_plane.workflow import WorkflowState, _TRANSITIONS
+from control_plane.workflow import _TRANSITIONS, WorkflowState
 
 
 class WorkflowNotFoundError(LookupError):

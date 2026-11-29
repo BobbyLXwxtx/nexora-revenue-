@@ -6,28 +6,37 @@
 DO $roles$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_twilio_intake') THEN
-        CREATE ROLE nexora_twilio_intake NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+        CREATE ROLE nexora_twilio_intake NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_crm_api') THEN
-        CREATE ROLE nexora_crm_api NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+        CREATE ROLE nexora_crm_api NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_email_draft_runtime') THEN
-        CREATE ROLE nexora_email_draft_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+        CREATE ROLE nexora_email_draft_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_readonly_analyst') THEN
-        CREATE ROLE nexora_readonly_analyst NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+        CREATE ROLE nexora_readonly_analyst NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
     END IF;
 END
 $roles$;
 
+ALTER ROLE nexora_twilio_intake NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+ALTER ROLE nexora_crm_api NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+ALTER ROLE nexora_email_draft_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+ALTER ROLE nexora_readonly_analyst NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC;
-GRANT CONNECT ON DATABASE CURRENT_DATABASE() TO
-    nexora_twilio_intake,
-    nexora_crm_api,
-    nexora_email_draft_runtime,
-    nexora_readonly_analyst;
+DO $database_connect$
+BEGIN
+    EXECUTE format(
+        'GRANT CONNECT ON DATABASE %I TO nexora_twilio_intake, nexora_crm_api, '
+        || 'nexora_email_draft_runtime, nexora_readonly_analyst',
+        current_database()
+    );
+END
+$database_connect$;
 GRANT USAGE ON SCHEMA public TO
     nexora_twilio_intake,
     nexora_crm_api,

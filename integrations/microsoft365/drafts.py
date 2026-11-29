@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
+from uuid import UUID
 
 import httpx
 
@@ -109,7 +110,15 @@ class TemplateRepository(Protocol):
 
 
 class ConsentRepository(Protocol):
-    def require_current_consent(self, *, recipient: str, purpose: str) -> str: ...
+    def require_current_consent(
+        self,
+        *,
+        recipient: str,
+        purpose: str,
+        lead_id: str,
+        actor_id: str,
+        manager_scope: bool,
+    ) -> str: ...
 
     def is_suppressed(self, *, recipient: str) -> bool: ...
 
@@ -124,6 +133,8 @@ class DraftOutboxRepository(Protocol):
         recipient: str,
         consent_id: str,
         purpose: str,
+        lead_id: str,
+        manager_scope: bool,
         requested_by: str,
     ) -> DraftReservation: ...
 
@@ -170,6 +181,7 @@ class OutlookDraftService:
         actor: CRMActor,
         recipient: str,
         purpose: str,
+        lead_id: str,
         template_key: str,
         template_version: str,
         variables: dict[str, str],
@@ -181,6 +193,7 @@ class OutlookDraftService:
             raise ValueError("email_recipient_invalid")
         if not purpose or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", idempotency_key):
             raise ValueError("email_draft_request_identity_invalid")
+        lead_id = str(UUID(lead_id))
 
         template = self._templates.get_approved_template(
             template_key=template_key, version=template_version
@@ -190,14 +203,20 @@ class OutlookDraftService:
         subject, body = template.render(variables)
         if self._consent.is_suppressed(recipient=normalized_recipient):
             raise EmailDraftError("recipient_suppressed")
+        manager_scope = bool(actor.roles & {"CEO_OWNER", "ADMINISTRATOR", "CRO", "SALES_MANAGER"})
         consent_id = self._consent.require_current_consent(
-            recipient=normalized_recipient, purpose=purpose
+            recipient=normalized_recipient,
+            purpose=purpose,
+            lead_id=lead_id,
+            actor_id=actor.principal_id,
+            manager_scope=manager_scope,
         )
 
         canonical = json.dumps(
             {
                 "recipient": normalized_recipient,
                 "purpose": purpose,
+                "lead_id": lead_id,
                 "template_key": template_key,
                 "template_version": template_version,
                 "consent_id": consent_id,
@@ -217,6 +236,8 @@ class OutlookDraftService:
             recipient=normalized_recipient,
             consent_id=consent_id,
             purpose=purpose,
+            lead_id=lead_id,
+            manager_scope=manager_scope,
             requested_by=actor.principal_id,
         )
         if reservation.status == "created" and reservation.graph_message_id:

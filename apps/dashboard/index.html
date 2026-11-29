@@ -51,8 +51,8 @@
   </nav>
   <main id="view-overview" class="grid panel active">
     <article class="card metric"><div class="label">Latest CI verification</div><div class="value">PASS</div><div class="note">Run #46272148690 · GitHub Actions</div></article>
-    <article class="card metric"><div class="label">PostgreSQL migrations</div><div class="value">16</div><div class="note">Includes decision and swarm ledger migration; branch CI pending</div></article>
-    <article class="card metric"><div class="label">Service security roles</div><div class="value">5</div><div class="note">Includes isolated decision-ledger runtime role; branch CI pending</div></article>
+    <article class="card metric"><div class="label">PostgreSQL migrations</div><div class="value">16</div><div class="note">16 authored migrations; decision ledger validation pending in release branch CI</div></article>
+    <article class="card metric"><div class="label">Service security roles</div><div class="value">5</div><div class="note">5 service runtime roles; one separate unassigned approver group; CI pending</div></article>
     <article class="card metric"><div class="label">Production resources</div><div class="value">0</div><div class="note">No Azure resources provisioned</div></article>
 
     <section class="card section">
@@ -77,7 +77,8 @@
       <div class="gate"><span class="dot"></span><span>Live database and distinct service login principals</span></div>
       <div class="gate"><span class="dot"></span><span>Entra tenant, identity assignments, and secret manager</span></div>
       <div class="gate"><span class="dot"></span><span>Alberta privacy / telecom review and activation approvals</span></div>
-      <div class="gate"><span class="dot green"></span><span>Decision authority and five-role consensus engine implemented; CI pending</span></div>
+      <div class="gate"><span class="dot green"></span><span>Decision authority and five-role consensus engine implemented; release-branch CI pending</span></div>
+      <div class="gate"><span class="dot green"></span><span>Terminal backlog states require a separate non-login engineering approver group, not granted to agents</span></div>
       <div class="gate"><span class="dot green"></span><span>Append-only assumptions, cycle and work-item ledger migration authored; CI pending</span></div>
       <div class="gate"><span class="dot"></span><span>15-minute scheduler, event source and approved agent/action worker host</span></div>
       <div class="gate"><span class="dot"></span><span>Authorized sandbox and operational readiness</span></div>
@@ -116,7 +117,7 @@
 
   <section id="view-engineering" class="panel">
     <div class="panel-card"><h3>Engineering delivery</h3><div class="gate-list">
-      <div class="gate-item"><strong>Control plane</strong><br>Immutable governance, workflow state and append-only audit implementation.</div>
+      <div class="gate-item"><strong>Control plane</strong><br>Immutable governance, workflow state, append-only audit and decision ledgers.</div>
       <div class="gate-item"><strong>CRM</strong><br>Encrypted intake, scoped API, aggregate metrics and PostgreSQL tests.</div>
       <div class="gate-item"><strong>Telephony</strong><br>Twilio inbound-only signed webhook adapter; disabled until approved.</div>
       <div class="gate-item"><strong>Reverse proxy</strong><br>Nginx container, same-origin API route and loopback-only local bind.</div>
@@ -128,6 +129,7 @@
   <section id="view-governance" class="panel">
     <div class="panel-card"><h3>Immutable operating controls</h3><div class="gate-list">
       <div class="gate-item">Approved policies are versioned; historical versions are not overwritten.</div>
+      <div class="gate-item">Decision agents cannot self-approve, merge or complete their own backlog tasks; the approver group is unassigned.</div>
       <div class="gate-item">Independent approval is required; self-approval is rejected.</div>
       <div class="gate-item">Missing or unverifiable gates fail closed.</div>
       <div class="gate-item">CRM personal data is not included in aggregate metrics.</div>

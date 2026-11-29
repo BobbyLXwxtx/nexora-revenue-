@@ -42,7 +42,7 @@ def create_app(environ: Mapping[str, str] | None = None):
         return CRMAPIDisabledASGI()
 
     required = (
-        "NEXORA_DATABASE_URL",
+        "NEXORA_CRM_API_DATABASE_URL",
         "NEXORA_ENTRA_TENANT_ID",
         "NEXORA_ENTRA_CRM_API_CLIENT_ID",
         "NEXORA_CRM_ENCRYPTION_KEY",
@@ -64,7 +64,7 @@ def create_app(environ: Mapping[str, str] | None = None):
     if len(encryption_key) != 32 or len(fingerprint_key) < 32:
         raise RuntimeError("crm_api_key_lengths_invalid")
 
-    dsn = settings["NEXORA_DATABASE_URL"]
+    dsn = settings["NEXORA_CRM_API_DATABASE_URL"]
     tenant_id = settings["NEXORA_ENTRA_TENANT_ID"]
     client_id = settings["NEXORA_ENTRA_CRM_API_CLIENT_ID"]
     actor_resolver = EntraJWTActorResolver(tenant_id=tenant_id, client_id=client_id)

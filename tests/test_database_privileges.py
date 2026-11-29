@@ -83,6 +83,10 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
             ("autonomous_cycle_runs", "INSERT"): True,
             ("engineering_work_items", "INSERT"): True,
             ("engineering_work_item_events", "INSERT"): True,
+            ("engineering_observations", "SELECT"): True,
+            ("engineering_observations", "INSERT"): True,
+            ("engineering_observation_events", "SELECT"): True,
+            ("engineering_observation_events", "INSERT"): True,
             ("audit_events", "INSERT"): True,
             ("crm_leads", "SELECT"): False,
             ("crm_leads", "UPDATE"): False,
@@ -183,6 +187,8 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                 "autonomous_cycle_runs",
                 "engineering_work_items",
                 "engineering_work_item_events",
+                "engineering_observations",
+                "engineering_observation_events",
             ]
             roles = [
                 "nexora_twilio_intake",

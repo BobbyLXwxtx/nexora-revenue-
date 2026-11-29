@@ -204,6 +204,9 @@ $decision_roles$;
 
 ALTER ROLE nexora_decision_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 ALTER ROLE nexora_engineering_approver NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM nexora_engineering_approver;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM nexora_engineering_approver;
+REVOKE CREATE ON SCHEMA public FROM nexora_engineering_approver;
 DO $decision_connect$
 BEGIN
     EXECUTE format(

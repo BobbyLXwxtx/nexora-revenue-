@@ -4,6 +4,7 @@ import base64
 import os
 
 import pytest
+from cryptography.exceptions import InvalidTag
 
 from integrations.crm.postgres import AesGcmFieldProtector, HmacRequestFingerprinter
 
@@ -18,7 +19,7 @@ def test_aes_gcm_protects_fields_with_distinct_nonces() -> None:
     assert first != second
     assert len(first) > 12
     assert AESGCM(key).decrypt(first[:12], first[12:], b"caller_e164") == b"+14035550100"
-    with pytest.raises(Exception):
+    with pytest.raises(InvalidTag):
         AESGCM(key).decrypt(first[:12], first[12:], b"enquiry_text")
 
 

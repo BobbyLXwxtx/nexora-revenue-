@@ -455,6 +455,57 @@ def test_persistent_execution_requires_approved_policy_and_is_idempotent() -> No
         with pytest.raises(ValueError, match="idempotency_key_reused"):
             gateway.execute(**{**kwargs, "payload": {"test": False}})
 
+        second_request_id = uuid4()
+        second_workflow_id = uuid4()
+        second_approval_id = uuid4()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO workflow_instances
+                    (workflow_instance_id, workflow_definition_id, current_state,
+                     version, subject_id, created_by)
+                VALUES (%s, %s, 'approved', 1, %s, %s)
+                """,
+                (second_workflow_id, definition_id, str(second_request_id), actor),
+            )
+            cursor.execute(
+                """
+                INSERT INTO approval_decisions
+                    (approval_id, subject_type, subject_id, requested_by, decided_by,
+                     decision, rationale, policy_version_id, authority_grant_id)
+                VALUES (%s, 'execution_request', %s, %s, %s,
+                        'approved', 'approve before revocation', %s, %s)
+                """,
+                (
+                    second_approval_id,
+                    str(second_request_id),
+                    actor,
+                    approver,
+                    policy_version_id,
+                    grant_id,
+                ),
+            )
+            cursor.execute(
+                """
+                INSERT INTO governance_authority_revocations
+                    (revocation_id, authority_grant_id, revoked_by, reason)
+                VALUES (%s, %s, 'governance-admin', 'revoke before execution test')
+                """,
+                (uuid4(), grant_id),
+            )
+
+        blocked = gateway.execute(
+            execution_request_id=str(second_request_id),
+            idempotency_key=f"idem-{second_request_id}",
+            actor_id=actor,
+            action_key=action,
+            workflow_instance_id=str(second_workflow_id),
+            approval_id=str(second_approval_id),
+            payload={"test": "revoked"},
+        )
+        assert blocked.status == "blocked"
+        assert blocked.reason == "approval_authority_inactive"
+
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM execution_results WHERE execution_request_id = %s",

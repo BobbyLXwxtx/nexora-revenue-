@@ -243,6 +243,33 @@ class PostgresCrmLeadIntake:
                 )
                 return str(lead_id)
 
+    def metrics(self, *, owner_id: str | None = None) -> dict[str, int]:
+        """Read aggregate pipeline counts without decrypting or returning lead PII."""
+        with self._connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT COUNT(*)::INTEGER,
+                       COUNT(*) FILTER (WHERE status = 'needs_review')::INTEGER,
+                       COUNT(*) FILTER (WHERE status = 'in_progress')::INTEGER,
+                       COUNT(*) FILTER (WHERE status = 'qualified')::INTEGER,
+                       COUNT(*) FILTER (WHERE status = 'closed')::INTEGER,
+                       COUNT(*) FILTER (WHERE owner_id IS NULL)::INTEGER
+                  FROM crm_leads
+                 WHERE (CAST(%s AS TEXT) IS NULL OR owner_id = CAST(%s AS TEXT))
+                """,
+                (owner_id, owner_id),
+            )
+            row = cursor.fetchone()
+        if row is None or len(row) != 6 or any(value is None for value in row):
+            raise RuntimeError("crm_metrics_query_returned_invalid_row")
+        return dict(
+            zip(
+                ("total", "needs_review", "in_progress", "qualified", "closed", "unassigned"),
+                (int(value) for value in row),
+                strict=True,
+            )
+        )
+
     def list_leads(
         self,
         *,

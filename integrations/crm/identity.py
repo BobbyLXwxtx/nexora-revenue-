@@ -77,6 +77,7 @@ class EntraJWTActorResolver:
             not isinstance(principal_id, str)
             or not principal_id
             or not isinstance(expires_at, (int, float))
+            or isinstance(expires_at, bool)
             or expires_at <= datetime.now(UTC).timestamp()
             or claims.get("iss") != self._issuer
             or claims.get("tid") != self._tenant_id

@@ -5,11 +5,12 @@ from __future__ import annotations
 import os
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
 from control_plane.assumptions import AssumptionRecord
+from control_plane.continuous_cycle import ContinuousCycleRunner, CycleObservation
 from control_plane.decision_engine import (
     ActionType,
     ConfidenceEvidence,
@@ -23,7 +24,6 @@ from control_plane.decision_engine import (
 )
 from control_plane.postgres_decisions import PostgresDecisionLedger
 from control_plane.postgres_observations import PostgresEngineeringObservationSource
-from control_plane.continuous_cycle import CycleObservation
 
 DSN = os.environ.get("DATABASE_URL")
 pytestmark = pytest.mark.skipif(DSN is None, reason="DATABASE_URL is required")
@@ -323,9 +323,6 @@ def test_backlog_is_prioritized_and_agent_claims_only_triage_state() -> None:
 
 
 def test_persistent_observation_inbox_deduplicates_claims_and_acknowledges_after_cycle() -> None:
-    from control_plane.continuous_cycle import ContinuousCycleRunner
-    from control_plane.postgres_decisions import PostgresDecisionLedger
-
     request = _request()
     observation = CycleObservation(
         observation_id=str(uuid4()),

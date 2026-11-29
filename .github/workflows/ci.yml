@@ -38,9 +38,9 @@ jobs:
         run: python -m pip install -e ".[dev,postgres]"
       - name: Ruff
         run: ruff check .
-      - name: Unit tests
-        run: pytest
       - name: Apply PostgreSQL migrations
         run: python -m control_plane.migrations
+      - name: Unit and database integration tests
+        run: pytest
       - name: Verify migration replay is idempotent
         run: python -m control_plane.migrations

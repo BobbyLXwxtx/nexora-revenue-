@@ -12,7 +12,7 @@
 
 The release branch contains substantial application code: an interactive dashboard, internal CRM API, Entra token-validation and browser-authentication code, inbound Twilio adapter, Outlook draft-only integration, immutable governance/control-plane persistence, an engineering event inbox, signed GitHub webhook ingestion, policy-gated review-task normalization, and an opt-in Azure scheduler template.
 
-The current release branch head `5ff8c6494f8d718ff173d5655aee60d9916141b0` passed [CI run #46334378644](https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46334378644). This run completed Ruff, Python dependency audit, Bicep compilation, all 18 PostgreSQL migrations, DBA role bootstrap and ACL checks, unit/database integration tests (including delegated-scope and policy binding), migration replay and local reverse-proxy smoke. It verifies disposable CI only—not a live Azure service, production database, real Entra tenant or security/legal approval.
+The application/infrastructure release source at `5ff8c6494f8d718ff173d5655aee60d9916141b0` passed [CI run #46334378644](https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46334378644). Later commits update the dashboard's static verification reference and release documentation; they do not alter application or infrastructure behavior. This run completed Ruff, Python dependency audit, Bicep compilation, all 18 PostgreSQL migrations, DBA role bootstrap and ACL checks, unit/database integration tests (including delegated-scope and policy binding), migration replay and local reverse-proxy smoke. It verifies disposable CI only—not a live Azure service, production database, real Entra tenant or security/legal approval.
 
 ### Hard evidence preventing production launch
 

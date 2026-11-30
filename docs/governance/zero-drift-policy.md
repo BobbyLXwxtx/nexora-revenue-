@@ -43,7 +43,7 @@ Risk:
 
 The implementation applies the recorded confidence deductions and exposure additions described in [the Autonomous Decision Authority Framework](../engineering/autonomous-decision-framework.md). It clamps scores to 0–100 and records exact policy version and artifact SHA-256.
 
-Mandatory policy, architecture, security, compliance, budget and data gates are matched to the exact artifact digest and policy version. Failed policy/security/compliance gates stop and escalate; other failed gates reject; missing gates create work and block execution.
+Mandatory policy, architecture, security, compliance, budget and data gates are matched to the exact artifact digest and policy version. The persistent execution gateway rejects approvals bound to superseded policy versions even when those older versions have not expired. Failed policy/security/compliance gates stop and escalate; other failed gates reject; missing gates create work and block execution.
 
 Five independent reviewer roles are defined: architect, security, QA, risk and compliance. Votes must come from distinct principals, must not include the requester, and must refer to the same policy version and artifact digest. The current code validates vote shape and distinctness. It does not yet connect reviewer IDs to a formally appointed live identity registry; those strings in CI are synthetic test principals, not real authority.
 

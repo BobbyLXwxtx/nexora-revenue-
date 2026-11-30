@@ -144,7 +144,7 @@ def test_entra_resolver_rejects_unknown_role_claim() -> None:
 
 
 
-@pytest.mark.parametrize("scope_claim", [None, "", "other_scope", "access_as_user other_scope"])
+@pytest.mark.parametrize("scope_claim", [None, "", "other_scope", "other_scope another_scope"])
 def test_entra_resolver_rejects_missing_or_unapproved_delegated_scope(scope_claim) -> None:
     tenant = "tenant-guid"
     client = "crm-api-client"

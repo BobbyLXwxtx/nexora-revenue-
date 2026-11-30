@@ -137,7 +137,7 @@ jobs:
           import subprocess
           from pathlib import PurePosixPath
 
-          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\\0")
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
           blocked = []
           for name in filter(None, tracked):
               path = PurePosixPath(name)

@@ -1,6 +1,6 @@
 # NEXORA COMMAND — Full Launch Execution Plan
 
-**Document date:** 29 November 2026  
+**Document date:** 30 November 2026  
 **Jurisdiction:** Alberta, Canada  
 **Initial operating model:** Internal-first, single-organization NEXORA revenue operations  
 **Hosting target:** Microsoft Azure (not provisioned)  

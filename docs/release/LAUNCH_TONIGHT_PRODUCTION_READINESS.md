@@ -12,11 +12,11 @@
 
 The release branch contains substantial application code: an interactive dashboard, internal CRM API, Entra token-validation and browser-authentication code, inbound Twilio adapter, Outlook draft-only integration, immutable governance/control-plane persistence, an engineering event inbox, signed GitHub webhook ingestion, policy-gated review-task normalization, and an opt-in Azure scheduler template.
 
-The application/infrastructure release source at `5ff8c6494f8d718ff173d5655aee60d9916141b0` passed [CI run #46334378644](https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46334378644). Later commits update the dashboard's static verification reference and release documentation; they do not alter application or infrastructure behavior. This run completed Ruff, Python dependency audit, Bicep compilation, all 18 PostgreSQL migrations, DBA role bootstrap and ACL checks, unit/database integration tests (including delegated-scope and policy binding), migration replay and local reverse-proxy smoke. It verifies disposable CI only—not a live Azure service, production database, real Entra tenant or security/legal approval.
+The current release branch head `b6c9a880d841bbb5669a7465608eb223cf71f470` passed [CI run #46334688687](https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46334688687) on 29 November 2026 (Alberta local time). The full job completed Ruff, strict Python dependency audit, Bicep compilation and safe-parameter validation, all 18 PostgreSQL migrations, DBA role bootstrap and ACL checks, unit/database integration tests (including delegated-scope and policy binding), migration replay and local reverse-proxy smoke. This verifies disposable CI only—not a live Azure service, production database, real Entra tenant or security/legal approval.
 
 ### Hard evidence preventing production launch
 
-- GitHub release [PR #1](https://github.com/BobbyLXwxtx/nexora-revenue-/pull/1) remains marked Draft and has no submitted reviews. The release branch is not merged to the default main branch.
+- GitHub release [PR #1](https://github.com/BobbyLXwxtx/nexora-revenue-/pull/1) remains marked Draft and has no submitted reviews. The release branch is not merged to the default main branch. GitHub reports `main` has branch protection disabled; require reviewed changes and green CI before merging.
 - The repository is public. No production credentials are committed, but the owner must decide whether internal business source code should remain public.
 - No Azure subscription, Microsoft Entra tenant, resource group, operational PostgreSQL server, ACR image, private network, DNS, public HTTPS/WAF endpoint or production identity assignments are configured.
 - The checked-in Azure example parameters intentionally disable resource creation, the cycle identity, the cycle job and GitHub webhook ingress.
@@ -58,10 +58,10 @@ Status meanings: **PASS-CI** = verified in disposable CI; **CODE-ONLY** = implem
 
 | Check | Status | Evidence / action |
 |---|---|---|
-| Python lint and unit tests | PASS-CI on prior verified head | Current hardening commits still require a fresh full CI run |
-| PostgreSQL 16 migrations and replay | PASS-CI on prior verified head | CI-only database; production DBA application outstanding |
-| Service-role and negative ACL tests | PASS-CI on prior verified head | Synthetic identities only |
-| Dashboard reverse-proxy smoke | PASS-CI on prior verified head | Local container and loopback port only |
+| Python lint and unit tests | PASS-CI current release head | Run #46334688687 succeeded on current SHA `b6c9a880d841bbb5669a7465608eb223cf71f470` |
+| PostgreSQL 16 migrations and replay | PASS-CI current release head | All 18 migrations and replay passed in disposable CI; production DBA application outstanding |
+| Service-role and negative ACL tests | PASS-CI current release head | CI identities only; production principals remain unconfigured |
+| Dashboard reverse-proxy smoke | PASS-CI current release head | Local container and loopback port only; no Azure frontend is hosted |
 | Real Entra login and API authorization | BLOCKED | No actual tenant/app/role assignment or real identity end-to-end test |
 | CRM/Twilio/Outlook external sandbox tests | BLOCKED | External accounts and configuration absent |
 | Browser end-to-end regression | BLOCKED | No Playwright/Cypress/Selenium journey suite or real-browser release evidence |
@@ -97,7 +97,7 @@ Status meanings: **PASS-CI** = verified in disposable CI; **CODE-ONLY** = implem
 
 ### Corrections made in the current audit branch
 
-These are code corrections, **not verified until current-head CI passes**:
+These code corrections are verified by current-head CI run #46334688687; they are not proof of live production configuration:
 
 1. **API hosting/runtime mismatch.** The initial Azure template described a Python source runtime while the tested application is packaged by Dockerfile.api. The template has been changed to use an immutable ACR custom-container reference, managed-identity ACR pull and port 8000. A real image digest, ACR and deployment are still absent.
 2. **Unrelated-policy binding in event normalization.** The normalizer previously selected the latest activation globally. It now scopes normalization to the dedicated engineering_policy artifact key NEXORA-ENGINEERING-EXECUTION; the database trigger enforces the same binding. The artifact must still be registered and independently activated in the live database.
@@ -105,7 +105,7 @@ These are code corrections, **not verified until current-head CI passes**:
 4. **Duplicate Azure parameter key.** The example parameter JSON contained a duplicate CA-path key. It has been removed; Bicep CI now rejects duplicate JSON object keys.
 5. **Default-deny cloud ingress.** The Azure App Service and SCM/Kudu access restrictions now default to deny all inbound requests; no WAF/Front Door allow rule is configured. This prevents accidental public exposure but also means the API remains unreachable until an approved private/WAF ingress rule is added.
 6. **Private Key Vault.** The Bicep baseline now disables Key Vault public network access and sets network ACLs to deny by default. A private endpoint, private DNS and approved workload network path are still absent.
-7. **Delegated Entra scope.** CRM API token validation requires the exact delegated `access_as_user` scope in the `scp` claim in addition to signature, issuer, audience, tenant, expiry, authorized client and known app roles. CRM startup requires the exact `NEXORA_ENTRA_CRM_API_SCOPE` URI. These controls and tests passed current-head CI run #46334140500.
+7. **Delegated Entra scope.** CRM API token validation requires the exact delegated `access_as_user` scope in the `scp` claim in addition to signature, issuer, audience, tenant, expiry, authorized client and known app roles. CRM startup requires the exact `NEXORA_ENTRA_CRM_API_SCOPE` URI. These controls and tests passed current-head CI run #46334688687.
 
 ### Remaining release-critical issues
 
@@ -128,13 +128,13 @@ The only persistent execution adapter is a deterministic mock. Real external act
 
 ### Controls present in code / prior CI evidence
 
-- Entra JWT validation code checks signature, issuer, audience, tenant, expiry, allowed client application IDs, the required delegated access_as_user scope and known roles. The latest scope hardening is awaiting current-head CI.
+- Entra JWT validation code checks signature, issuer, audience, tenant, expiry, allowed client application IDs, the required delegated access_as_user scope and known roles. The latest scope hardening passed current-head CI run #46334688687.
 - Browser authentication uses MSAL authorization-code + PKCE with session-scoped storage; real app registration/login remain unconfigured.
 - Twilio inbound webhook validates Twilio signatures and discloses AI use; outbound telephony and call recording remain disabled.
 - GitHub webhook validates HMAC-SHA256 over the exact raw body, allowlists repository/events/actions, limits payload size, stores sanitized metadata and deduplicates by delivery ID and body hash.
 - PostgreSQL service roles and negative tests restrict CRM, Outlook draft, event ingress and decision-runtime scopes.
 - Governance, approval, event, receipt and audit records use append-only controls; the audit chain is hash-linked.
-- Python dependency audit passed on the last verified CI head.
+- Python dependency audit passed on current release-head CI run #46334688687.
 
 ### Security checks still required
 

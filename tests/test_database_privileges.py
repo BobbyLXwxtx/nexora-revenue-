@@ -127,7 +127,11 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
                         f"{role} unexpected {privilege} on {table}"
                     )
             allowed_policy_columns = [
+                ("nexora_decision_runtime", "policy_artifacts", "artifact_id"),
+                ("nexora_decision_runtime", "policy_artifacts", "artifact_type"),
+                ("nexora_decision_runtime", "policy_artifacts", "artifact_key"),
                 ("nexora_decision_runtime", "policy_versions", "policy_version_id"),
+                ("nexora_decision_runtime", "policy_versions", "artifact_id"),
                 ("nexora_decision_runtime", "policy_versions", "expires_at"),
                 ("nexora_decision_runtime", "policy_version_activations", "activation_id"),
                 ("nexora_decision_runtime", "policy_version_activations", "policy_version_id"),
@@ -140,6 +144,21 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
                     (role, table, column),
                 )
                 assert cursor.fetchone()[0] is True
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_artifacts', 'owner_id', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_artifacts', 'classification', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_event_ingress', "
+                "'policy_artifacts', 'artifact_key', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
             cursor.execute(
                 "SELECT has_column_privilege('nexora_decision_runtime', "
                 "'policy_versions', 'content', 'SELECT')"

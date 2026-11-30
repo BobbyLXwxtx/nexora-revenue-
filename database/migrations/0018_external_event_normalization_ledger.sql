@@ -36,14 +36,24 @@ BEGIN
           FROM policy_version_activations AS activation
           JOIN policy_versions AS version
             ON version.policy_version_id = activation.policy_version_id
+          JOIN policy_artifacts AS artifact
+            ON artifact.artifact_id = version.artifact_id
          WHERE activation.activation_id = (
                SELECT latest.activation_id
                  FROM policy_version_activations AS latest
+                 JOIN policy_versions AS latest_version
+                   ON latest_version.policy_version_id = latest.policy_version_id
+                 JOIN policy_artifacts AS latest_artifact
+                   ON latest_artifact.artifact_id = latest_version.artifact_id
                 WHERE latest.effective_at <= NEW.created_at
+                  AND latest_artifact.artifact_type = 'engineering_policy'
+                  AND latest_artifact.artifact_key = 'NEXORA-ENGINEERING-EXECUTION'
                 ORDER BY latest.effective_at DESC, latest.created_at DESC
                 LIMIT 1
          )
            AND activation.policy_version_id = NEW.policy_version_id
+           AND artifact.artifact_type = 'engineering_policy'
+           AND artifact.artifact_key = 'NEXORA-ENGINEERING-EXECUTION'
            AND (version.expires_at IS NULL OR version.expires_at > NEW.created_at)
     ) THEN
         RAISE EXCEPTION 'external_receipt_normalization_requires_active_policy';
@@ -65,7 +75,9 @@ BEFORE TRUNCATE ON engineering_external_receipt_events
 FOR EACH STATEMENT EXECUTE FUNCTION reject_control_record_truncate();
 
 GRANT SELECT ON engineering_external_event_receipts TO nexora_decision_runtime;
-GRANT SELECT (policy_version_id, expires_at) ON policy_versions
+GRANT SELECT (policy_version_id, artifact_id, expires_at) ON policy_versions
+    TO nexora_decision_runtime;
+GRANT SELECT (artifact_id, artifact_type, artifact_key) ON policy_artifacts
     TO nexora_decision_runtime;
 GRANT SELECT (activation_id, policy_version_id, effective_at, created_at)
     ON policy_version_activations TO nexora_decision_runtime;

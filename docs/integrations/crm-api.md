@@ -37,7 +37,7 @@ The Entra API audience is configured separately as `NEXORA_ENTRA_CRM_API_CLIENT_
 
 Each request uses a request-scoped PostgreSQL connection through the dedicated `NEXORA_CRM_API_DATABASE_URL` identity. Do not reuse the Twilio intake or Outlook runtime database credentials. The CRM identity must not own tables or mutate consent, source, or immutable history fields. The request then passes through the governed CRM service. Lead personal data is encrypted at rest with AES-256-GCM. Database triggers enforce source immutability, consent/verification workflow boundaries, finite status transitions, optimistic version increments, and append-only history.
 
-The API is disabled unless `NEXORA_CRM_API_ENABLED=true` and the database, Entra tenant/audience, encryption key, and fingerprint key are present. The runtime host must additionally enforce TLS, network access restrictions, rate limiting, request timeouts, and trusted reverse-proxy behavior. JWKS retrieval is cached; allow only the required Entra identity metadata/JWKS access through the platform's controlled egress policy.
+The API is disabled unless `NEXORA_CRM_API_ENABLED=true` and the database, Entra tenant/audience, exact `NEXORA_ENTRA_CRM_API_SCOPE=api://<API-APP-ID>/access_as_user`, encryption key, and fingerprint key are present. Each verified access token must carry the exact delegated `access_as_user` scope in its space-delimited `scp` claim. The runtime host must additionally enforce TLS, network access restrictions, rate limiting, request timeouts, and trusted reverse-proxy behavior. JWKS retrieval is cached; allow only the required Entra identity metadata/JWKS access through the platform's controlled egress policy.
 
 ## Activation prerequisites
 

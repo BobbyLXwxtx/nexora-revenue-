@@ -50,6 +50,9 @@
     "apiContainerImage": {
       "value": "__NOT_CONFIGURED__"
     },
+    "apiVnetIntegrationSubnetId": {
+      "value": "__NOT_CONFIGURED__"
+    },
     "cycleJobInfrastructureSubnetId": {
       "value": "__NOT_CONFIGURED__"
     },

@@ -50,7 +50,7 @@
     <button class="tab" type="button" data-view="governance" aria-selected="false">Governance</button>
   </nav>
   <main id="view-overview" class="grid panel active">
-    <article class="card metric"><div class="label">Latest CI verification</div><div class="value">PASS</div><div class="note">Run #46334140500 · current release head; Bicep, DB, identity and proxy CI passed</div></article>
+    <article class="card metric"><div class="label">Latest CI verification</div><div class="value">PASS</div><div class="note">Run #46334378644 · full release-head CI passed, including proxy smoke</div></article>
     <article class="card metric"><div class="label">PostgreSQL migrations</div><div class="value">18</div><div class="note">Governance, decision/event inbox and receipt-normalization migrations applied and replay-tested in CI</div></article>
     <article class="card metric"><div class="label">Service security roles</div><div class="value">6</div><div class="note">6 isolated service roles; separate unassigned approver group; column-level policy access tested</div></article>
     <article class="card metric"><div class="label">Production resources</div><div class="value">0</div><div class="note">No Azure resources provisioned</div></article>
@@ -103,7 +103,7 @@
       <div class="activity"><time>29 Nov 2026</time><strong>Persistent decision, assumption, event inbox and self-healing work-item ledger verified</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Signed GitHub receipt ingress and policy-bound review-task normalizer implemented; no execution actions</strong><span class="state ready">CI PASS</span></div>
       <div class="activity"><time>29 Nov 2026</time><strong>Azure 15-minute scheduled-job Bicep, staged UAMI and PostgreSQL Entra connection validated</strong><span class="state ready">BICEP PASS</span></div>
-      <div class="activity"><time>29 Nov 2026</time><strong>Latest CI: dependency audit, Bicep, 18 migrations, ACL tests, integration suite, replay and proxy smoke</strong><span class="state ready">RUN #46334140500</span></div>
+      <div class="activity"><time>29 Nov 2026</time><strong>Latest CI: dependency audit, Bicep, 18 migrations, ACL tests, integration suite, replay and proxy smoke</strong><span class="state ready">RUN #46334378644</span></div>
       <div class="activity"><time>Next</time><strong>Provision approved scheduler host, authenticated publishers and trusted engineering action adapters</strong><span class="state pending">NOT DEPLOYED</span></div>
     </section>
   </main>
@@ -131,7 +131,7 @@
       <div class="gate-item"><strong>CRM</strong><br>Encrypted intake, scoped API, aggregate metrics and PostgreSQL tests.</div>
       <div class="gate-item"><strong>Telephony</strong><br>Twilio inbound-only signed webhook adapter; disabled until approved.</div>
       <div class="gate-item"><strong>Reverse proxy</strong><br>Nginx container, same-origin API route and loopback-only local bind.</div>
-      <div class="gate-item"><strong>CI</strong><br>Last full release-head verification: run #46334140500. Ruff, dependency audit, Bicep, PostgreSQL migrations/ACL, delegated-scope tests, event normalizer, replay and proxy smoke passed.</div>
+      <div class="gate-item"><strong>CI</strong><br>Last full release-head verification: run #46334378644. Ruff, dependency audit, Bicep, PostgreSQL migrations/ACL, delegated-scope tests, event normalizer, replay and proxy smoke passed.</div>
       <div class="gate-item"><strong>Cloud</strong><br>Azure resources: none. Deployment not authorized or performed.</div>
     </div></div>
   </section>
@@ -149,7 +149,7 @@
   </section>
 
   <div class="notice"><strong>Governance notice:</strong> This is a development dashboard, not a live operational console. No customer records are connected or displayed; live sales totals, call volumes, and email activity are unavailable. All external integrations remain disabled or unconnected. No spending, outreach, production deployment, or payments are authorized.</div>
-  <footer><span>NEXORA COMMAND · Internal only · Zero-drift governance</span><span><a href="https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46334140500">Latest CI verification</a> · <a href="https://github.com/BobbyLXwxtx/nexora-revenue-">Source repository</a></span></footer>
+  <footer><span>NEXORA COMMAND · Internal only · Zero-drift governance</span><span><a href="https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46334378644">Latest CI verification</a> · <a href="https://github.com/BobbyLXwxtx/nexora-revenue-">Source repository</a></span></footer>
 </div>
 <script src="/dashboard.js" defer></script>
 </body>

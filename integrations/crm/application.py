@@ -46,6 +46,7 @@ def create_app(environ: Mapping[str, str] | None = None):
         "NEXORA_ENTRA_TENANT_ID",
         "NEXORA_ENTRA_CRM_API_CLIENT_ID",
         "NEXORA_ENTRA_ALLOWED_CLIENT_IDS",
+        "NEXORA_ENTRA_CRM_API_SCOPE",
         "NEXORA_CRM_ENCRYPTION_KEY",
         "NEXORA_CRM_FINGERPRINT_KEY",
     )
@@ -75,10 +76,18 @@ def create_app(environ: Mapping[str, str] | None = None):
     )
     if not allowed_client_ids:
         raise RuntimeError("entra_allowed_client_ids_must_not_be_empty")
+    api_scope = settings["NEXORA_ENTRA_CRM_API_SCOPE"].strip()
+    if (
+        len(api_scope) > 256
+        or not api_scope.startswith(f"api://{client_id}/")
+        or api_scope.rsplit("/", 1)[-1] != "access_as_user"
+    ):
+        raise RuntimeError("entra_crm_api_delegated_scope_invalid")
     actor_resolver = EntraJWTActorResolver(
         tenant_id=tenant_id,
         client_id=client_id,
         allowed_client_ids=allowed_client_ids,
+        required_scope="access_as_user",
     )
 
     @contextmanager

@@ -12,7 +12,7 @@
 
 The release branch contains substantial application code: an interactive dashboard, internal CRM API, Entra token-validation and browser-authentication code, inbound Twilio adapter, Outlook draft-only integration, immutable governance/control-plane persistence, an engineering event inbox, signed GitHub webhook ingestion, policy-gated review-task normalization, and an opt-in Azure scheduler template.
 
-The last complete CI pass covering the API-container hosting, App Service private-subnet wiring, event normalizer, dedicated engineering-policy binding and stale-policy execution rejection was [run #46333416285](https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46333416285). Subsequent changes add default-deny App Service/SCM ingress and mandatory Entra delegated-scope validation; CI for the current release head is pending. Do not treat these latest changes as verified until the exact release-head run completes successfully.
+The current release branch head `8562ffefcda036db4da369674d38d5f2892f7996` passed [CI run #46334140500](https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46334140500). This run completed Ruff, Python dependency audit, Bicep compilation, all 18 PostgreSQL migrations, DBA role bootstrap and ACL checks, unit/database integration tests (including delegated-scope and policy binding), migration replay and local reverse-proxy smoke. It verifies disposable CI only—not a live Azure service, production database, real Entra tenant or security/legal approval.
 
 ### Hard evidence preventing production launch
 
@@ -104,7 +104,8 @@ These are code corrections, **not verified until current-head CI passes**:
 3. **Superseded execution policy.** The persistent execution gateway previously checked whether an approved version had ever been activated and not expired. It now rejects an approval bound to a superseded policy version; a regression test has been added.
 4. **Duplicate Azure parameter key.** The example parameter JSON contained a duplicate CA-path key. It has been removed; Bicep CI now rejects duplicate JSON object keys.
 5. **Default-deny cloud ingress.** The Azure App Service and SCM/Kudu access restrictions now default to deny all inbound requests; no WAF/Front Door allow rule is configured. This prevents accidental public exposure but also means the API remains unreachable until an approved private/WAF ingress rule is added.
-6. **Delegated Entra scope.** CRM API token validation now requires the exact delegated access_as_user scope in the scp claim in addition to signature, issuer, audience, tenant, expiry, authorized client and known app roles. CRM startup requires the exact `NEXORA_ENTRA_CRM_API_SCOPE` URI; this has unit tests but current-head CI is pending.
+6. **Private Key Vault.** The Bicep baseline now disables Key Vault public network access and sets network ACLs to deny by default. A private endpoint, private DNS and approved workload network path are still absent.
+7. **Delegated Entra scope.** CRM API token validation requires the exact delegated `access_as_user` scope in the `scp` claim in addition to signature, issuer, audience, tenant, expiry, authorized client and known app roles. CRM startup requires the exact `NEXORA_ENTRA_CRM_API_SCOPE` URI. These controls and tests passed current-head CI run #46334140500.
 
 ### Remaining release-critical issues
 

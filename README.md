@@ -28,6 +28,18 @@ Missing, invalid, untrusted, or unapproved evidence must fail closed. No agent m
 
 This repository is not a deployed product. No Azure resources, paid services, production credentials, prospect outreach, outbound AI calls, customer commitments, payment collection, or production actions are authorized by this code commit.
 
+## Windows local preview
+
+For a local engineering preview on Windows with Docker Desktop, use the PowerShell launcher:
+
+```powershell
+git clone --branch release/readiness-hardening https://github.com/BobbyLXwxtx/nexora-revenue-.git
+Set-Location .\nexora-revenue-
+.\scripts\preview\Start-NexoraPreview.ps1
+```
+
+Open `http://127.0.0.1:8080`. Stop the stack with `.\scripts\preview\Stop-NexoraPreview.ps1`. The proxy binds to loopback only; live integrations remain disabled. See the [Windows local-preview guide](docs/deployment/windows-local-preview.md) for requirements and troubleshooting.
+
 ## Local development
 
 Requires Python 3.12+ and PostgreSQL 16 for database integration tests.

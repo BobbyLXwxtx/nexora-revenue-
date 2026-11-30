@@ -41,9 +41,12 @@ param enableCycleJob bool = false
 @description('Immutable ACR image reference for the scheduler. Use a digest-pinned image, never latest.')
 param cycleJobImage string = '__NOT_CONFIGURED__'
 
-@description('Existing Azure Container Registry name and login server.')
-param cycleJobAcrName string = '__NOT_CONFIGURED__'
-param cycleJobAcrServer string = '__NOT_CONFIGURED__'
+@description('Existing Azure Container Registry name and login server shared by the API and cycle job.')
+param containerRegistryName string = '__NOT_CONFIGURED__'
+param containerRegistryServer string = '__NOT_CONFIGURED__'
+
+@description('Immutable, digest-pinned API container image in the existing registry. Build from Dockerfile.api.')
+param apiContainerImage string = '__NOT_CONFIGURED__'
 
 @description('Existing dedicated infrastructure subnet ID delegated to Microsoft.App/environments. A private VNet is mandatory for the hosted cycle job.')
 param cycleJobInfrastructureSubnetId string = '__NOT_CONFIGURED__'
@@ -154,11 +157,13 @@ resource apiApp 'Microsoft.Web/sites@2023-12-01' = if (deployResources) {
     httpsOnly: true
     clientAffinityEnabled: false
     siteConfig: {
-      linuxFxVersion: 'PYTHON|3.12'
+      linuxFxVersion: 'DOCKER|${apiContainerImage}'
+      acrUseManagedIdentityCreds: true
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       http20Enabled: true
-      alwaysOn: false
+      alwaysOn: true
+      healthCheckPath: '/healthz'
       appSettings: [
         {
           name: 'NEXORA_ENV'
@@ -213,11 +218,24 @@ resource apiApp 'Microsoft.Web/sites@2023-12-01' = if (deployResources) {
           value: engineeringIngressDatabaseCaPath
         }
         {
-          name: 'WEBSITE_RUN_FROM_PACKAGE'
-          value: '1'
+          name: 'WEBSITES_PORT'
+          value: '8000'
         }
       ]
     }
+  }
+}
+
+resource apiAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployResources) {
+  name: guid(containerRegistry.id, apiApp.id, 'AcrPull')
+  scope: containerRegistry
+  properties: {
+    roleDefinitionId: subscriptionResourceId(
+      'Microsoft.Authorization/roleDefinitions',
+      '7f951dda-4ed3-4680-a7ca-43fe172d538d'
+    )
+    principalId: apiApp!.identity.principalId
+    principalType: 'ServicePrincipal'
   }
 }
 
@@ -240,7 +258,7 @@ resource cycleJobIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023
   tags: commonTags
 }
 
-resource cycleAcr 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
+resource containerRegistry 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
   name: cycleJobAcrName
 }
 
@@ -290,7 +308,7 @@ resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enabl
       }
       registries: [
         {
-          server: cycleJobAcrServer
+          server: containerRegistryServer
           identity: cycleJobIdentity!.id
         }
       ]
@@ -360,8 +378,8 @@ resource cycleJob 'Microsoft.App/jobs@2024-03-01' = if (deployResources && enabl
 }
 
 resource cycleAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployResources && enableCycleJob && createCycleJobIdentity) {
-  name: guid(cycleAcr.id, cycleJob.id, 'AcrPull')
-  scope: cycleAcr
+  name: guid(containerRegistry.id, cycleJob.id, 'AcrPull')
+  scope: containerRegistry
   properties: {
     roleDefinitionId: subscriptionResourceId(
       'Microsoft.Authorization/roleDefinitions',

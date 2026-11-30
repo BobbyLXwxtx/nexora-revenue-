@@ -12,7 +12,7 @@
 
 The release branch contains substantial application code: an interactive dashboard, internal CRM API, Entra token-validation and browser-authentication code, inbound Twilio adapter, Outlook draft-only integration, immutable governance/control-plane persistence, an engineering event inbox, signed GitHub webhook ingestion, policy-gated review-task normalization, and an opt-in Azure scheduler template.
 
-The latest previously verified CI run before the additional hardening work described in this audit was [run #46282524179](https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46282524179). It passed Ruff, Python dependency auditing, Bicep compilation, 18 PostgreSQL migrations, role bootstrap and ACL tests, integration tests, migration replay, and the local reverse-proxy container smoke test. The additional hardening changes in this audit require their own current-head CI pass before they are considered verified.
+The last complete CI pass covering the API-container hosting, App Service private-subnet wiring, event normalizer, dedicated engineering-policy binding and stale-policy execution rejection was [run #46333416285](https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46333416285). Subsequent changes add default-deny App Service/SCM ingress and mandatory Entra delegated-scope validation; CI for the current release head is pending. Do not treat these latest changes as verified until the exact release-head run completes successfully.
 
 ### Hard evidence preventing production launch
 
@@ -103,6 +103,8 @@ These are code corrections, **not verified until current-head CI passes**:
 2. **Unrelated-policy binding in event normalization.** The normalizer previously selected the latest activation globally. It now scopes normalization to the dedicated engineering_policy artifact key NEXORA-ENGINEERING-EXECUTION; the database trigger enforces the same binding. The artifact must still be registered and independently activated in the live database.
 3. **Superseded execution policy.** The persistent execution gateway previously checked whether an approved version had ever been activated and not expired. It now rejects an approval bound to a superseded policy version; a regression test has been added.
 4. **Duplicate Azure parameter key.** The example parameter JSON contained a duplicate CA-path key. It has been removed; Bicep CI now rejects duplicate JSON object keys.
+5. **Default-deny cloud ingress.** The Azure App Service and SCM/Kudu access restrictions now default to deny all inbound requests; no WAF/Front Door allow rule is configured. This prevents accidental public exposure but also means the API remains unreachable until an approved private/WAF ingress rule is added.
+6. **Delegated Entra scope.** CRM API token validation now requires the exact delegated access_as_user scope in the scp claim in addition to signature, issuer, audience, tenant, expiry, authorized client and known app roles. CRM startup requires the exact `NEXORA_ENTRA_CRM_API_SCOPE` URI; this has unit tests but current-head CI is pending.
 
 ### Remaining release-critical issues
 
@@ -125,7 +127,7 @@ The only persistent execution adapter is a deterministic mock. Real external act
 
 ### Controls present in code / prior CI evidence
 
-- Entra JWT validation code checks signature, issuer, audience, tenant, expiry, allowed client application IDs and known roles.
+- Entra JWT validation code checks signature, issuer, audience, tenant, expiry, allowed client application IDs, the required delegated access_as_user scope and known roles. The latest scope hardening is awaiting current-head CI.
 - Browser authentication uses MSAL authorization-code + PKCE with session-scoped storage; real app registration/login remain unconfigured.
 - Twilio inbound webhook validates Twilio signatures and discloses AI use; outbound telephony and call recording remain disabled.
 - GitHub webhook validates HMAC-SHA256 over the exact raw body, allowlists repository/events/actions, limits payload size, stores sanitized metadata and deduplicates by delivery ID and body hash.

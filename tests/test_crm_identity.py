@@ -19,6 +19,7 @@ def test_entra_resolver_verifies_expected_tenant_audience_and_role_claims() -> N
         "aud": client,
         "azp": "approved-spa-client",
         "tid": tenant,
+        "scp": "access_as_user",
         "roles": ["SALES_REPRESENTATIVE"],
     }
     calls = []
@@ -43,6 +44,7 @@ def test_entra_resolver_verifies_expected_tenant_audience_and_role_claims() -> N
     assert calls[0]["algorithms"] == ["RS256"]
     assert calls[0]["audience"] == client
     assert calls[0]["issuer"] == issuer
+    assert "scp" in calls[0]["options"]["require"]
 
 
 @pytest.mark.parametrize(
@@ -65,6 +67,7 @@ def test_entra_resolver_rejects_wrong_or_expired_claims(claim, value) -> None:
         "aud": client,
         "azp": "approved-spa-client",
         "tid": tenant,
+        "scp": "access_as_user",
         "roles": ["SALES_MANAGER"],
     }
     claims[claim] = value
@@ -101,6 +104,7 @@ def test_entra_resolver_rejects_unapproved_client_application() -> None:
         "aud": client,
         "azp": "unapproved-client",
         "tid": tenant,
+        "scp": "access_as_user",
         "roles": ["SALES_MANAGER"],
     }
     resolver = EntraJWTActorResolver(
@@ -125,12 +129,42 @@ def test_entra_resolver_rejects_unknown_role_claim() -> None:
         "aud": client,
         "azp": "approved-spa-client",
         "tid": tenant,
+        "scp": "access_as_user",
         "roles": ["SUPER_ADMIN"],
     }
     resolver = EntraJWTActorResolver(
         tenant_id=tenant,
         client_id=client,
         allowed_client_ids={"approved-spa-client"},
+        key_resolver=lambda token: "key",
+        jwt_decoder=lambda token, key, **kwargs: claims,
+    )
+    with pytest.raises(PermissionError, match="claims_invalid"):
+        resolver.resolve("Bearer synthetic-token")
+
+
+
+@pytest.mark.parametrize("scope_claim", [None, "", "other_scope", "access_as_user other_scope"])
+def test_entra_resolver_rejects_missing_or_unapproved_delegated_scope(scope_claim) -> None:
+    tenant = "tenant-guid"
+    client = "crm-api-client"
+    claims = {
+        "oid": "user-object-id",
+        "sub": "subject-id",
+        "exp": (datetime.now(UTC) + timedelta(minutes=5)).timestamp(),
+        "iss": f"https://login.microsoftonline.com/{tenant}/v2.0",
+        "aud": client,
+        "azp": "approved-spa-client",
+        "tid": tenant,
+        "roles": ["SALES_MANAGER"],
+    }
+    if scope_claim is not None:
+        claims["scp"] = scope_claim
+    resolver = EntraJWTActorResolver(
+        tenant_id=tenant,
+        client_id=client,
+        allowed_client_ids={"approved-spa-client"},
+        required_scope="access_as_user",
         key_resolver=lambda token: "key",
         jwt_decoder=lambda token, key, **kwargs: claims,
     )

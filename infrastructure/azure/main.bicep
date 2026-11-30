@@ -259,7 +259,7 @@ resource cycleJobIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023
 }
 
 resource containerRegistry 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
-  name: cycleJobAcrName
+  name: containerRegistryName
 }
 
 resource cycleEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = if (deployResources && enableCycleJob && createCycleJobIdentity) {

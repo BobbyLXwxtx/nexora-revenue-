@@ -86,6 +86,7 @@ jobs:
           assert parameters["parameters"]["enableCycleJob"]["value"] is False
           assert parameters["parameters"]["enableGithubWebhook"]["value"] is False
           assert parameters["parameters"]["apiContainerImage"]["value"] == "__NOT_CONFIGURED__"
+          assert parameters["parameters"]["apiVnetIntegrationSubnetId"]["value"] == "__NOT_CONFIGURED__"
           assert set(parameters["parameters"]).issubset(template["parameters"])
           PY
       - name: Apply PostgreSQL migrations

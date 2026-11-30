@@ -68,7 +68,8 @@ def _create_active_policy(*, expired: bool = False, unrelated: bool = False) -> 
                     (artifact_id, artifact_type, artifact_key),
                 )
                 cursor.execute(
-                    "SELECT artifact_id, artifact_type FROM policy_artifacts WHERE artifact_key = %s",
+                    "SELECT artifact_id, artifact_type FROM policy_artifacts "
+                    "WHERE artifact_key = %s",
                     (artifact_key,),
                 )
                 existing_artifact = cursor.fetchone()

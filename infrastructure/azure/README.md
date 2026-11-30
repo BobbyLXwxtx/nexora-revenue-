@@ -17,6 +17,8 @@ The template retains the Linux App Service, Log Analytics, Application Insights 
 
 The App Service and SCM/Kudu access restrictions default to deny all inbound requests. No IP, service-tag or Front Door exception is configured. An approved WAF/private ingress path and narrowly scoped allow rule must be added through reviewed infrastructure change before any staff or external traffic can reach the host.
 
+The Key Vault baseline has public network access disabled and network ACLs default-deny. A private endpoint, private DNS and approved workload network path must be provisioned separately before a Key Vault reference can resolve from an application.
+
 The API integration toggles remain off by default:
 - CRM API disabled
 - Twilio disabled

@@ -17,7 +17,7 @@ Lead creation is performed by the signed Twilio inbound path. The API exposes no
 
 ## Authentication
 
-`integrations/crm/identity.py` validates Microsoft Entra access tokens using RS256, cached tenant JWKS, exact issuer, audience, tenant ID, expiry, and the `azp` authorized-party claim against `NEXORA_ENTRA_ALLOWED_CLIENT_IDS`. Unknown app roles are rejected rather than silently accepted. It maps the verified `oid`/subject and Entra app-role claims into a CRM actor. Request JSON and arbitrary headers cannot supply actor identity or roles.
+`integrations/crm/identity.py` validates Microsoft Entra delegated access tokens using RS256, cached tenant JWKS, exact issuer, audience, tenant ID, expiry, `azp` authorized-party claim against `NEXORA_ENTRA_ALLOWED_CLIENT_IDS`, and the required `scp=access_as_user` delegated scope. Tokens missing that scope or containing only unrelated scopes are rejected. Unknown app roles are rejected rather than silently accepted. It maps the verified `oid`/subject and Entra app-role claims into a CRM actor. Request JSON and arbitrary headers cannot supply actor identity, scopes or roles.
 
 The Entra app registration must expose the CRM API audience and define the following app roles:
 

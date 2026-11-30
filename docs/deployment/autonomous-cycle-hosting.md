@@ -7,7 +7,7 @@
 On each scheduled invocation, the CLI:
 
 1. Uses its dedicated managed identity to obtain a PostgreSQL Entra token and connects with TLS certificate validation.
-2. Normalizes pending authenticated GitHub receipts only when a currently effective policy version exists. A receipt becomes a deduplicated review-only engineering backlog item bound to the active policy version and exact signed-body SHA-256. Without an active policy, the receipt remains pending.
+2. Normalizes pending authenticated GitHub receipts only under the active version of the dedicated immutable policy artifact `artifact_type=engineering_policy`, `artifact_key=NEXORA-ENGINEERING-EXECUTION`. A receipt becomes a deduplicated review-only engineering backlog item bound to that policy version and the exact signed-body SHA-256. An unrelated policy activation cannot authorize it. If the dedicated engineering policy is absent, expired or revoked, the receipt remains pending.
 3. Acquires the PostgreSQL single-runner lease for the internal observation inbox.
 4. Evaluates version-pinned internal observations, appends decision and assumption evidence, creates missing-evidence/approval/validation tasks, and acknowledges only after the cycle ledger is committed.
 5. Emits a small JSON summary and exits.

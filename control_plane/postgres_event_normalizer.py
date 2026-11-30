@@ -10,6 +10,9 @@ from control_plane.postgres_audit import PostgresAuditSink
 from control_plane.postgres_decisions import PostgresDecisionLedger
 from integrations.shared.database_identity import verify_database_identity
 
+ENGINEERING_POLICY_ARTIFACT_TYPE = "engineering_policy"
+ENGINEERING_POLICY_ARTIFACT_KEY = "NEXORA-ENGINEERING-EXECUTION"
+
 _REVIEW_TASKS = {
     "engineering.story.created": (
         "Review a newly opened GitHub engineering issue",
@@ -91,10 +94,18 @@ class PostgresExternalEventNormalizer:
                       FROM policy_version_activations AS activation
                       JOIN policy_versions AS pv
                         ON pv.policy_version_id = activation.policy_version_id
+                      JOIN policy_artifacts AS artifact
+                        ON artifact.artifact_id = pv.artifact_id
                      WHERE activation.effective_at <= now()
+                       AND artifact.artifact_type = %s
+                       AND artifact.artifact_key = %s
                      ORDER BY activation.effective_at DESC, activation.created_at DESC
                      LIMIT 1
-                    """
+                    """,
+                    (
+                        ENGINEERING_POLICY_ARTIFACT_TYPE,
+                        ENGINEERING_POLICY_ARTIFACT_KEY,
+                    ),
                 )
                 active_policy = cursor.fetchone()
                 if active_policy is None or not active_policy[1]:

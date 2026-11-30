@@ -169,6 +169,11 @@ resource apiApp 'Microsoft.Web/sites@2023-12-01' = if (deployResources) {
       http20Enabled: true
       alwaysOn: true
       healthCheckPath: '/healthz'
+      ipSecurityRestrictions: []
+      ipSecurityRestrictionsDefaultAction: 'Deny'
+      scmIpSecurityRestrictions: []
+      scmIpSecurityRestrictionsDefaultAction: 'Deny'
+      scmIpSecurityRestrictionsUseMain: true
       appSettings: [
         {
           name: 'NEXORA_ENV'

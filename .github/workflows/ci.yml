@@ -121,3 +121,77 @@ jobs:
           curl --fail --silent http://127.0.0.1:8080/auth-config.json > /tmp/nexora-auth-config.json
           python -c "import json; config=json.load(open('/tmp/nexora-auth-config.json', encoding='utf-8')); assert config['enabled'] == 'false'; assert config['clientId'] == ''"
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/api/crm/metrics)" = "503"
+
+  internal-preview-package:
+    needs: quality
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify preview package contains no tracked credentials or unsafe runtime flags
+        run: |
+          python - <<'PY'
+          import subprocess
+          from pathlib import PurePosixPath
+
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\\0")
+          blocked = []
+          for name in filter(None, tracked):
+              path = PurePosixPath(name)
+              lower = name.lower()
+              if path.name.lower().startswith(".env") and path.name.lower() != ".env.example":
+                  blocked.append(name)
+              if path.suffix.lower() in {".pem", ".key", ".p12", ".pfx", ".jks"}:
+                  blocked.append(name)
+              if path.name.lower() in {"id_rsa", "id_ed25519", "credentials.json"}:
+                  blocked.append(name)
+          if blocked:
+              raise SystemExit("unsafe_tracked_files:" + ",".join(sorted(set(blocked))))
+
+          compose = open("compose.proxy.yaml", encoding="utf-8").read()
+          required_disabled = (
+              'NEXORA_CRM_API_ENABLED: "false"',
+              'NEXORA_TWILIO_ENABLED: "false"',
+              'NEXORA_GRAPH_MAIL_ENABLED: "false"',
+              'NEXORA_GITHUB_WEBHOOK_ENABLED: "false"',
+          )
+          missing = [value for value in required_disabled if value not in compose]
+          if missing:
+              raise SystemExit("preview_integrations_not_disabled:" + ",".join(missing))
+
+          assert '127.0.0.1:8080:8080' in compose, "preview_proxy_must_bind_loopback_only"
+          print(f"Preview safety checks passed for {len(tracked)} tracked files.")
+          PY
+      - name: Create credential-free Windows preview bundle
+        run: |
+          set -euo pipefail
+          mkdir -p dist/stage
+          git archive --format=tar "${GITHUB_SHA}" | tar -xf - -C dist/stage
+          cat > dist/stage/PREVIEW-BUILD.txt <<EOF
+          NEXORA INTERNAL DEVELOPMENT PREVIEW
+          Source commit: ${GITHUB_SHA}
+          Branch: ${GITHUB_REF_NAME}
+          CI run: ${GITHUB_RUN_ID}
+
+          This bundle starts a loopback-only development preview.
+          It is not an Azure deployment or production release.
+          CRM, Twilio, Outlook and GitHub webhook integrations are disabled.
+          Do not add production secrets or expose port 8080 to the network.
+          EOF
+          mkdir -p dist/package
+          (cd dist/stage && zip -qr ../package/NEXORA-internal-preview-${GITHUB_SHA}.zip .)
+          unzip -t "dist/package/NEXORA-internal-preview-${GITHUB_SHA}.zip"
+          sha256sum "dist/package/NEXORA-internal-preview-${GITHUB_SHA}.zip" | tee dist/package/SHA256SUMS.txt
+      - name: Upload internal preview bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nexora-internal-preview-${{ github.sha }}
+          path: |
+            dist/package/NEXORA-internal-preview-${{ github.sha }}.zip
+            dist/package/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

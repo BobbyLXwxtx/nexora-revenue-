@@ -69,13 +69,23 @@ jobs:
           from pathlib import Path
 
           template = json.loads(Path("/tmp/nexora-azure-template.json").read_text(encoding="utf-8"))
+          def reject_duplicate_keys(pairs):
+              result = {}
+              for key, value in pairs:
+                  if key in result:
+                      raise ValueError(f"duplicate_json_key:{key}")
+                  result[key] = value
+              return result
+
           parameters = json.loads(
-              Path("infrastructure/azure/parameters.dev.example.json").read_text(encoding="utf-8")
+              Path("infrastructure/azure/parameters.dev.example.json").read_text(encoding="utf-8"),
+              object_pairs_hook=reject_duplicate_keys,
           )
           assert parameters["parameters"]["deployResources"]["value"] is False
           assert parameters["parameters"]["createCycleJobIdentity"]["value"] is False
           assert parameters["parameters"]["enableCycleJob"]["value"] is False
           assert parameters["parameters"]["enableGithubWebhook"]["value"] is False
+          assert parameters["parameters"]["apiContainerImage"]["value"] == "__NOT_CONFIGURED__"
           assert set(parameters["parameters"]).issubset(template["parameters"])
           PY
       - name: Apply PostgreSQL migrations

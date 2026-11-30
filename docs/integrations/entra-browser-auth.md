@@ -6,7 +6,7 @@ Status: MSAL Browser client source is implemented and bundled into the Nginx das
 
 The dashboard is a public single-page application. It uses Microsoft Authentication Library for JavaScript (MSAL Browser) with the OAuth 2.0 authorization-code flow and PKCE. The browser receives a delegated access token for the NEXORA CRM API and sends it only to the same-origin `/api/crm/metrics` endpoint. Nginx forwards the API request to the private ASGI service.
 
-The API independently validates the access-token signature, issuer, tenant, audience, expiry, authorized client ID (`azp`) and known app-role claims. It then applies CRM role and record-scope rules. Browser sign-in is not a substitute for API authorization.
+The API independently validates the access-token signature, issuer, tenant, audience, expiry, authorized client ID (`azp`), the required delegated `scp=access_as_user` permission and known app-role claims. It then applies CRM role and record-scope rules. Browser sign-in is not a substitute for API authorization.
 
 Microsoft references:
 - [MSAL Browser overview](https://learn.microsoft.com/en-us/entra/msal/javascript/browser/about-msal-browser) — SPA authentication with authorization code + PKCE.

@@ -13,7 +13,7 @@ The pipeline compiles the Bicep template and validates those disabled example va
 
 ## Baseline resources
 
-The template retains the starter Linux App Service, Log Analytics, Application Insights and Key Vault resources behind `deployResources`. Canada Central is a candidate region only; it does not guarantee Alberta-only data residency. Confirm service-specific data storage, backups, telemetry, support access and subprocessors before processing personal information.
+The template retains the Linux App Service, Log Analytics, Application Insights and Key Vault resources behind `deployResources`. It requires an existing App Service integration subnet delegated to `Microsoft.Web/serverFarms`, and routes outbound traffic through that VNet; the template does not provision the VNet, subnet, private DNS or database. Canada Central is a candidate region only; it does not guarantee Alberta-only data residency. Confirm service-specific data storage, backups, telemetry, support access and subprocessors before processing personal information.
 
 The API integration toggles remain off by default:
 - CRM API disabled

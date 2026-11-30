@@ -48,6 +48,9 @@ param containerRegistryServer string = '__NOT_CONFIGURED__'
 @description('Immutable, digest-pinned API container image in the existing registry. Build from Dockerfile.api.')
 param apiContainerImage string = '__NOT_CONFIGURED__'
 
+@description('Existing subnet delegated to Microsoft.Web/serverFarms for App Service regional VNet integration.')
+param apiVnetIntegrationSubnetId string = '__NOT_CONFIGURED__'
+
 @description('Existing dedicated infrastructure subnet ID delegated to Microsoft.App/environments. A private VNet is mandatory for the hosted cycle job.')
 param cycleJobInfrastructureSubnetId string = '__NOT_CONFIGURED__'
 
@@ -154,11 +157,13 @@ resource apiApp 'Microsoft.Web/sites@2023-12-01' = if (deployResources) {
   }
   properties: {
     serverFarmId: appServicePlan.id
+    virtualNetworkSubnetId: apiVnetIntegrationSubnetId
     httpsOnly: true
     clientAffinityEnabled: false
     siteConfig: {
       linuxFxVersion: 'DOCKER|${apiContainerImage}'
       acrUseManagedIdentityCreds: true
+      vnetRouteAllEnabled: true
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       http20Enabled: true

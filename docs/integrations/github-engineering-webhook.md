@@ -46,7 +46,7 @@ The delivery UUID and signed-body SHA-256 are unique in PostgreSQL. A repeated d
 
 The webhook app connects as a distinct Entra managed identity / PostgreSQL principal and inherits only `nexora_event_ingress`. That group can append/read the receipt table and append audit records. It cannot read CRM data, decision records, policy versions or the internal observation queue; it cannot create work items, approvals or execution requests.
 
-The scheduled job runs as a separate managed identity with `nexora_decision_runtime`. It reads receipts and, only when a currently active policy version exists, creates a review-only engineering work item and an append-only normalization event. The work item is tied to the active policy version and exact receipt SHA-256. If there is no active policy, the receipt remains pending.
+The scheduled job runs as a separate managed identity with `nexora_decision_runtime`. It reads receipts and, only when the current version of the dedicated `engineering_policy` artifact `NEXORA-ENGINEERING-EXECUTION` is effective, creates a review-only engineering work item and an append-only normalization event. An unrelated policy activation cannot authorize an event. The work item is tied to the exact policy version and receipt SHA-256. If the dedicated engineering policy is absent, expired or revoked, the receipt remains pending.
 
 A GitHub review marked "approved" is not a NEXORA approval. A passing CI result is not permission to merge or release. Webhook events cannot authorize actions.
 

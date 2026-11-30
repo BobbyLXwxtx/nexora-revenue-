@@ -13,7 +13,7 @@ Payments: excluded
 
 ## Executive summary
 
-The repository has a tested software foundation, CRM and integration adapters, immutable-governance controls, an interactive dashboard, and a local Nginx reverse-proxy container stack. The release branch now includes deterministic decision scoring, safe assumptions, replay-safe PostgreSQL ledgers, a durable GitHub receipt inbox, a policy-gated review-task normalizer, and a one-shot scheduler CLI. CI run #46282349862 passed on the branch head at the time of verification: Ruff, strict dependency audit, Bicep compilation, all 18 PostgreSQL migrations, role bootstrap, unit/database integration tests, migration replay and proxy smoke. This is disposable CI—not a live Azure host or 24/7 runtime.
+The repository has a tested software foundation, CRM and integration adapters, immutable-governance controls, an interactive dashboard, and a local Nginx reverse-proxy container stack. The release branch now includes deterministic decision scoring, safe assumptions, replay-safe PostgreSQL ledgers, signed GitHub receipt ingestion, policy-gated review-task normalization, Entra delegated-scope validation, deny-by-default cloud network templates and a one-shot scheduler CLI. CI run #46334378644 passed on the release head at the time of verification: Ruff, dependency audit, Bicep compilation, all 18 PostgreSQL migrations, role bootstrap, unit/database integration tests, migration replay and proxy smoke. This is disposable CI—not a live Azure host or 24/7 runtime.
 
 The platform is **not production-ready** because no Azure subscription, Entra tenant, operational database, approved identity assignments, production secret store, public TLS/WAF endpoint, live GitHub webhook, 15-minute host schedule or runtime worker pool exists. The browser sign-in client and Azure job template are code-only and configuration-disabled. Privacy/legal review, backup/restore evidence, penetration testing, production monitoring, and a signed release approval are outstanding.
 
@@ -21,7 +21,7 @@ The platform is **not production-ready** because no Azure subscription, Entra te
 
 | Gate | Current state | Evidence / required close-out |
 |---|---|---|
-| Source control and CI | PASS — development baseline | CI run #46282349862 passed on the then-current release-readiness branch: Ruff, strict Python dependency audit, Bicep compilation and disabled parameters, PostgreSQL migrations and role checks, persistent decision/receipt normalizer tests, migration replay and reverse-proxy container smoke. Branch protection and required human reviewers still need owner configuration |
+| Source control and CI | PASS — development baseline | CI run #46334378644 passed on the then-current release-readiness branch: Ruff, strict Python dependency audit, Bicep compilation and disabled parameters, PostgreSQL migrations and role checks, persistent decision/receipt normalizer tests, migration replay and reverse-proxy container smoke. Branch protection and required human reviewers still need owner configuration |
 | Python and database tests | PASS — ephemeral CI only | PostgreSQL 16 migrations, replay, privilege and integration tests |
 | Local reverse proxy | PASS — container smoke test | Loopback-only Nginx + API stack; not internet-facing |
 | Governance and audit | PARTIAL | Immutable policies, approval/authority structures and hash-chained audit code exist; production authority issuance, owner separation and external immutable audit retention are not provisioned |

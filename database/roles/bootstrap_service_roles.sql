@@ -132,7 +132,9 @@ GRANT SELECT ON policy_versions, policy_version_activations, approval_decisions
     TO nexora_email_draft_runtime;
 
 -- Decision runtime may read only active-policy lookup columns; never policy content or metadata.
-GRANT SELECT (policy_version_id, expires_at) ON policy_versions
+GRANT SELECT (policy_version_id, artifact_id, expires_at) ON policy_versions
+    TO nexora_decision_runtime;
+GRANT SELECT (artifact_id, artifact_type, artifact_key) ON policy_artifacts
     TO nexora_decision_runtime;
 GRANT SELECT (activation_id, policy_version_id, effective_at, created_at)
     ON policy_version_activations TO nexora_decision_runtime;

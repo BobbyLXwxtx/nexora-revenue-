@@ -30,7 +30,7 @@ def _connect_as(role: str, password: str):
     return psycopg.connect(make_conninfo(**values))
 
 
-def _create_active_policy(*, expired: bool = False) -> str:
+def _create_active_policy(*, expired: bool = False, unrelated: bool = False) -> str:
     import psycopg
     from psycopg.types.json import Jsonb
 
@@ -42,26 +42,57 @@ def _create_active_policy(*, expired: bool = False) -> str:
     approver = f"policy-normalizer-approver-{uuid4()}"
     with psycopg.connect(DSN) as connection:
         with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                INSERT INTO policy_artifacts
-                    (artifact_id, artifact_type, artifact_key, owner_id, classification)
-                VALUES (%s, 'corporate_policy', %s, 'governance', 'internal')
-                """,
-                (artifact_id, f"NORMALIZER-{artifact_id}"),
+            artifact_type = "corporate_policy" if unrelated else "engineering_policy"
+            artifact_key = (
+                f"UNRELATED-NORMALIZER-{artifact_id}"
+                if unrelated
+                else "NEXORA-ENGINEERING-EXECUTION"
             )
+            if unrelated:
+                cursor.execute(
+                    """
+                    INSERT INTO policy_artifacts
+                        (artifact_id, artifact_type, artifact_key, owner_id, classification)
+                    VALUES (%s, %s, %s, 'governance', 'internal')
+                    """,
+                    (artifact_id, artifact_type, artifact_key),
+                )
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO policy_artifacts
+                        (artifact_id, artifact_type, artifact_key, owner_id, classification)
+                    VALUES (%s, %s, %s, 'governance', 'internal')
+                    ON CONFLICT (artifact_key) DO NOTHING
+                    """,
+                    (artifact_id, artifact_type, artifact_key),
+                )
+                cursor.execute(
+                    "SELECT artifact_id, artifact_type FROM policy_artifacts WHERE artifact_key = %s",
+                    (artifact_key,),
+                )
+                existing_artifact = cursor.fetchone()
+                if existing_artifact is None or existing_artifact[1] != artifact_type:
+                    raise AssertionError("engineering_policy_artifact_registration_invalid")
+                artifact_id = existing_artifact[0]
             cursor.execute(
                 """
                 INSERT INTO policy_versions
                     (policy_version_id, artifact_id, version, status, effective_at,
                      expires_at, content, checksum_sha256, created_by)
-                VALUES (%s, %s, '1.0.0', 'in_review', now() - interval '5 minutes',
+                VALUES (%s, %s, %s, 'in_review',
+                        CASE WHEN %s THEN now() - interval '5 minutes'
+                             WHEN %s THEN now() - interval '1 minute'
+                             ELSE now() - interval '5 minutes' END,
                         CASE WHEN %s THEN now() - interval '30 seconds' ELSE NULL END,
                         %s, %s, 'policy-author')
                 """,
                 (
                     version_id,
                     artifact_id,
+                    f"test-{version_id}",
+                    expired,
+                    unrelated,
                     expired,
                     Jsonb({"decision_framework": "test-only", "allowed_actions": []}),
                     "e" * 64,
@@ -111,6 +142,7 @@ def _create_active_policy(*, expired: bool = False) -> str:
 
 def test_authenticated_receipt_becomes_deduplicated_review_task_only() -> None:
     policy_version_id = _create_active_policy()
+    _create_active_policy(unrelated=True)
     delivery_id = str(uuid4())
     body = json.dumps({"synthetic": "normalizer-fixture", "delivery": delivery_id}).encode()
     event = GitHubEngineeringEvent(
@@ -304,7 +336,11 @@ def test_external_receipt_normalizer_keeps_receipts_pending_without_active_polic
                   FROM policy_version_activations AS activation
                   JOIN policy_versions AS version
                     ON version.policy_version_id = activation.policy_version_id
+                  JOIN policy_artifacts AS artifact
+                    ON artifact.artifact_id = version.artifact_id
                  WHERE activation.effective_at <= now()
+                   AND artifact.artifact_type = 'engineering_policy'
+                   AND artifact.artifact_key = 'NEXORA-ENGINEERING-EXECUTION'
                    AND (version.expires_at IS NULL OR version.expires_at > now())
                 """
             )

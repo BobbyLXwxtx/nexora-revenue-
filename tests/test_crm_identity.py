@@ -144,6 +144,32 @@ def test_entra_resolver_rejects_unknown_role_claim() -> None:
 
 
 
+
+def test_entra_resolver_accepts_required_scope_alongside_other_delegated_scopes() -> None:
+    tenant = "tenant-guid"
+    client = "crm-api-client"
+    claims = {
+        "oid": "user-object-id",
+        "sub": "subject-id",
+        "exp": (datetime.now(UTC) + timedelta(minutes=5)).timestamp(),
+        "iss": f"https://login.microsoftonline.com/{tenant}/v2.0",
+        "aud": client,
+        "azp": "approved-spa-client",
+        "tid": tenant,
+        "scp": "profile access_as_user",
+        "roles": ["SALES_MANAGER"],
+    }
+    resolver = EntraJWTActorResolver(
+        tenant_id=tenant,
+        client_id=client,
+        allowed_client_ids={"approved-spa-client"},
+        required_scope="access_as_user",
+        key_resolver=lambda token: "key",
+        jwt_decoder=lambda token, key, **kwargs: claims,
+    )
+    actor = resolver.resolve("Bearer synthetic-token")
+    assert actor.principal_id == "user-object-id"
+
 @pytest.mark.parametrize("scope_claim", [None, "", "other_scope", "other_scope another_scope"])
 def test_entra_resolver_rejects_missing_or_unapproved_delegated_scope(scope_claim) -> None:
     tenant = "tenant-guid"

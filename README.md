@@ -4,7 +4,7 @@ Internal-first revenue operations platform for NEXORA AI.
 
 ## Production launch status
 
-NEXORA is **not approved for production**. The release branch has a full green CI run, but there is no Azure subscription/tenant, production database, public HTTPS/WAF edge, real identity configuration, backup/restore evidence or independent launch approval. See the [production launch readiness audit](docs/release/LAUNCH_TONIGHT_PRODUCTION_READINESS.md) for the go/no-go checklist, blockers, deployment plan and monitoring requirements. Last full release-head CI: [run #46334378644](https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46334378644).
+NEXORA is **not approved for production**. The release branch has a full green CI run, but there is no Azure subscription/tenant, production database, public HTTPS/WAF edge, real identity configuration, backup/restore evidence or independent launch approval. See the [production launch readiness audit](docs/release/LAUNCH_TONIGHT_PRODUCTION_READINESS.md) for the go/no-go checklist, blockers, deployment plan and monitoring requirements. Latest full release-head CI: [run #46334688687](https://github.com/BobbyLXwxtx/nexora-revenue-/actions/runs/46334688687) on SHA `b6c9a880d841bbb5669a7465608eb223cf71f470`.
 
 ## Engineering baseline
 

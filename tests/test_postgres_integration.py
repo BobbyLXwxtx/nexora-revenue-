@@ -455,6 +455,116 @@ def test_persistent_execution_requires_approved_policy_and_is_idempotent() -> No
         with pytest.raises(ValueError, match="idempotency_key_reused"):
             gateway.execute(**{**kwargs, "payload": {"test": False}})
 
+        # A newly activated version supersedes the old approval's policy binding.
+        superseding_policy_version_id = uuid4()
+        superseding_proposal_id = uuid4()
+        superseding_governance_approval_id = uuid4()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO policy_versions
+                    (policy_version_id, artifact_id, version, status, effective_at,
+                     content, checksum_sha256, created_by)
+                VALUES (%s, %s, '2.0.0', 'in_review', now() - interval '10 seconds',
+                        %s, %s, 'policy-author')
+                """,
+                (
+                    superseding_policy_version_id,
+                    artifact_id,
+                    Jsonb({"allowed_actions": [action]}),
+                    "d" * 64,
+                ),
+            )
+            cursor.execute(
+                """
+                INSERT INTO governance_change_proposals
+                    (proposal_id, artifact_id, proposed_version_id, prior_version_id,
+                     requested_by, rationale, impact_assessment)
+                VALUES (%s, %s, %s, %s, 'policy-author',
+                        'supersede execution test policy', %s)
+                """,
+                (
+                    superseding_proposal_id,
+                    artifact_id,
+                    superseding_policy_version_id,
+                    policy_version_id,
+                    Jsonb({"risk": "low"}),
+                ),
+            )
+            cursor.execute(
+                """
+                INSERT INTO approval_decisions
+                    (approval_id, subject_type, subject_id, requested_by, decided_by,
+                     decision, rationale, policy_version_id, authority_grant_id)
+                VALUES (%s, 'governance_change', %s, 'policy-author', %s,
+                        'approved', 'approve superseding policy', %s, %s)
+                """,
+                (
+                    superseding_governance_approval_id,
+                    str(superseding_proposal_id),
+                    approver,
+                    superseding_policy_version_id,
+                    grant_id,
+                ),
+            )
+            cursor.execute(
+                """
+                INSERT INTO policy_version_activations
+                    (activation_id, proposal_id, policy_version_id, approval_id,
+                     activated_by, effective_at)
+                VALUES (%s, %s, %s, %s, %s, now() - interval '1 second')
+                """,
+                (
+                    uuid4(),
+                    superseding_proposal_id,
+                    superseding_policy_version_id,
+                    superseding_governance_approval_id,
+                    approver,
+                ),
+            )
+
+        stale_request_id = uuid4()
+        stale_workflow_id = uuid4()
+        stale_approval_id = uuid4()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO workflow_instances
+                    (workflow_instance_id, workflow_definition_id, current_state,
+                     version, subject_id, created_by)
+                VALUES (%s, %s, 'approved', 1, %s, %s)
+                """,
+                (stale_workflow_id, definition_id, str(stale_request_id), actor),
+            )
+            cursor.execute(
+                """
+                INSERT INTO approval_decisions
+                    (approval_id, subject_type, subject_id, requested_by, decided_by,
+                     decision, rationale, policy_version_id, authority_grant_id)
+                VALUES (%s, 'execution_request', %s, %s, %s,
+                        'approved', 'stale policy approval', %s, %s)
+                """,
+                (
+                    stale_approval_id,
+                    str(stale_request_id),
+                    actor,
+                    approver,
+                    policy_version_id,
+                    grant_id,
+                ),
+            )
+        stale = gateway.execute(
+            execution_request_id=str(stale_request_id),
+            idempotency_key=f"idem-{stale_request_id}",
+            actor_id=actor,
+            action_key=action,
+            workflow_instance_id=str(stale_workflow_id),
+            approval_id=str(stale_approval_id),
+            payload={"test": "superseded"},
+        )
+        assert stale.status == "blocked"
+        assert stale.reason == "approved_policy_not_current"
+
         second_request_id = uuid4()
         second_workflow_id = uuid4()
         second_approval_id = uuid4()

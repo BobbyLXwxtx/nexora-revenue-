@@ -15,6 +15,8 @@ The pipeline compiles the Bicep template and validates those disabled example va
 
 The template retains the Linux App Service, Log Analytics, Application Insights and Key Vault resources behind `deployResources`. It requires an existing App Service integration subnet delegated to `Microsoft.Web/serverFarms`, and routes outbound traffic through that VNet; the template does not provision the VNet, subnet, private DNS or database. Canada Central is a candidate region only; it does not guarantee Alberta-only data residency. Confirm service-specific data storage, backups, telemetry, support access and subprocessors before processing personal information.
 
+The App Service and SCM/Kudu access restrictions default to deny all inbound requests. No IP, service-tag or Front Door exception is configured. An approved WAF/private ingress path and narrowly scoped allow rule must be added through reviewed infrastructure change before any staff or external traffic can reach the host.
+
 The API integration toggles remain off by default:
 - CRM API disabled
 - Twilio disabled

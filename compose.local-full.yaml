@@ -26,6 +26,10 @@ services:
     environment:
       NEXORA_DECISION_AUTH_MODE: password
       NEXORA_DECISION_DATABASE_URL: postgresql://nexora_decision_local:${NEXORA_LOCAL_DECISION_PASSWORD:?Create a local .env with NEXORA_LOCAL_DECISION_PASSWORD}@database:5432/nexora_dev
+      NEXORA_CRM_API_ENABLED: "false"
+      NEXORA_CRM_API_DATABASE_URL: postgresql://nexora_crm_local:${NEXORA_LOCAL_CRM_PASSWORD:?Create a local .env with NEXORA_LOCAL_CRM_PASSWORD}@database:5432/nexora_dev
+      NEXORA_CRM_ENCRYPTION_KEY: ${NEXORA_LOCAL_CRM_ENCRYPTION_KEY:?Generate local CRM encryption key}
+      NEXORA_CRM_FINGERPRINT_KEY: ${NEXORA_LOCAL_CRM_FINGERPRINT_KEY:?Generate local CRM fingerprint key}
 
 volumes:
   nexora-local-db-data:

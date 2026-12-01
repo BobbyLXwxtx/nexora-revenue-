@@ -1,0 +1,32 @@
+# NEXORA local full-stack data overlay.
+# Keep this separate from compose.proxy.yaml so the dashboard can still run without a DB.
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: nexora_dev
+      POSTGRES_USER: nexora_migrator
+      POSTGRES_PASSWORD: ${NEXORA_LOCAL_DB_ADMIN_PASSWORD:?Create a local .env with NEXORA_LOCAL_DB_ADMIN_PASSWORD}
+    volumes:
+      - nexora-local-db-data:/var/lib/postgresql/data
+    networks:
+      - nexora-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexora_migrator -d nexora_dev"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+
+  api:
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      NEXORA_DECISION_AUTH_MODE: password
+      NEXORA_DECISION_DATABASE_URL: postgresql://nexora_decision_local:${NEXORA_LOCAL_DECISION_PASSWORD:?Create a local .env with NEXORA_LOCAL_DECISION_PASSWORD}@database:5432/nexora_dev
+
+volumes:
+  nexora-local-db-data:
+    name: nexora-local-db-data

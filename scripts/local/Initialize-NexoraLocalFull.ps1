@@ -38,7 +38,7 @@ try {
     if (Test-Path -LiteralPath $envPath) {
         $existingLines = @(Get-Content -LiteralPath $envPath)
         foreach ($line in $existingLines) {
-            if ($line -match '^\\s*([A-Z0-9_]+)=(.*)$') {
+            if ($line -match '^\s*([A-Z0-9_]+)=(.*)$') {
                 $values[$Matches[1]] = $Matches[2]
             }
         }
@@ -53,7 +53,7 @@ try {
         }
     }
 
-    $preserved = @($existingLines | Where-Object { $_ -notmatch '^\\s*(NEXORA_LOCAL_DB_ADMIN_PASSWORD|NEXORA_LOCAL_DECISION_PASSWORD)=' })
+    $preserved = @($existingLines | Where-Object { $_ -notmatch '^\s*(NEXORA_LOCAL_DB_ADMIN_PASSWORD|NEXORA_LOCAL_DECISION_PASSWORD)=' })
     $preserved += "NEXORA_LOCAL_DB_ADMIN_PASSWORD=$($values['NEXORA_LOCAL_DB_ADMIN_PASSWORD'])"
     $preserved += "NEXORA_LOCAL_DECISION_PASSWORD=$($values['NEXORA_LOCAL_DECISION_PASSWORD'])"
     Set-Content -LiteralPath $envPath -Value $preserved -Encoding ASCII
@@ -83,7 +83,7 @@ try {
 
     $databaseId = (& docker compose @composeFiles ps -q database).Trim()
     if (-not $databaseId) { throw "Local database container ID not found." }
-    & docker cp (Join-Path $repoRoot "database\\roles\\bootstrap_service_roles.sql") ($databaseId + ":/tmp/bootstrap_service_roles.sql")
+    & docker cp (Join-Path $repoRoot "database\roles\bootstrap_service_roles.sql") ($databaseId + ":/tmp/bootstrap_service_roles.sql")
     if ($LASTEXITCODE -ne 0) { throw "Could not copy the reviewed service-role bootstrap SQL." }
     & docker compose @composeFiles exec -T database psql -U nexora_migrator -d nexora_dev -v ON_ERROR_STOP=1 -f /tmp/bootstrap_service_roles.sql
     if ($LASTEXITCODE -ne 0) { throw "Service-role bootstrap failed." }

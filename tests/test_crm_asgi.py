@@ -219,6 +219,35 @@ def test_crm_api_rejects_duplicate_json_keys_and_query_parameters() -> None:
 def test_crm_api_is_disabled_by_default() -> None:
     assert isinstance(create_app({}), CRMAPIDisabledASGI)
 
+
+def test_crm_api_requires_exact_delegated_scope_configuration() -> None:
+    import base64
+
+    import pytest
+
+    valid = {
+        "NEXORA_CRM_API_ENABLED": "true",
+        "NEXORA_CRM_API_DATABASE_URL": "postgresql://nexora_crm_api@example.test/nexora",
+        "NEXORA_ENTRA_TENANT_ID": "11111111-1111-4111-8111-111111111111",
+        "NEXORA_ENTRA_CRM_API_CLIENT_ID": "22222222-2222-4222-8222-222222222222",
+        "NEXORA_ENTRA_ALLOWED_CLIENT_IDS": "33333333-3333-4333-8333-333333333333",
+        "NEXORA_CRM_ENCRYPTION_KEY": base64.b64encode(b"e" * 32).decode(),
+        "NEXORA_CRM_FINGERPRINT_KEY": base64.b64encode(b"f" * 32).decode(),
+    }
+    with pytest.raises(RuntimeError, match="NEXORA_ENTRA_CRM_API_SCOPE"):
+        create_app(valid)
+
+    with pytest.raises(RuntimeError, match="delegated_scope_invalid"):
+        create_app(
+            {
+                **valid,
+                "NEXORA_ENTRA_CRM_API_SCOPE": (
+                    "api://44444444-4444-4444-8444-444444444444/access_as_user"
+                ),
+            }
+        )
+
+
 def test_crm_api_rejects_shared_legacy_database_url() -> None:
     import pytest
 

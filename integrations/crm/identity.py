@@ -35,6 +35,7 @@ class EntraJWTActorResolver:
         tenant_id: str,
         client_id: str,
         allowed_client_ids: frozenset[str] | set[str] | None = None,
+        required_scope: str = "access_as_user",
         key_resolver: Callable[[str], Any] | None = None,
         jwt_decoder: Callable[..., dict[str, Any]] | None = None,
         jwks_client: Any | None = None,
@@ -43,9 +44,17 @@ class EntraJWTActorResolver:
             raise ValueError("entra_tenant_and_client_ids_required")
         if not allowed_client_ids or any(not value for value in allowed_client_ids):
             raise ValueError("entra_allowed_client_ids_required")
+        if (
+            not isinstance(required_scope, str)
+            or not required_scope
+            or required_scope != required_scope.strip()
+            or " " in required_scope
+        ):
+            raise ValueError("entra_required_delegated_scope_invalid")
         self._tenant_id = tenant_id
         self._client_id = client_id
         self._allowed_client_ids = frozenset(allowed_client_ids)
+        self._required_scope = required_scope
         self._issuer = f"https://login.microsoftonline.com/{tenant_id}/v2.0"
 
         if key_resolver is None or jwt_decoder is None:
@@ -80,7 +89,7 @@ class EntraJWTActorResolver:
                 algorithms=["RS256"],
                 audience=self._client_id,
                 issuer=self._issuer,
-                options={"require": ["exp", "iss", "aud", "sub", "tid", "azp"]},
+                options={"require": ["exp", "iss", "aud", "sub", "tid", "azp", "scp"]},
             )
         except Exception as exc:
             raise PermissionError("entra_access_token_verification_failed") from exc
@@ -91,6 +100,7 @@ class EntraJWTActorResolver:
         expires_at = claims.get("exp")
         roles = claims.get("roles", [])
         authorized_party = claims.get("azp")
+        delegated_scopes = claims.get("scp")
         if (
             not isinstance(principal_id, str)
             or not principal_id
@@ -106,6 +116,8 @@ class EntraJWTActorResolver:
             )
             or not isinstance(authorized_party, str)
             or authorized_party not in self._allowed_client_ids
+            or not isinstance(delegated_scopes, str)
+            or self._required_scope not in delegated_scopes.split()
             or not isinstance(roles, list)
             or not all(isinstance(role, str) and role in self._KNOWN_ROLES for role in roles)
         ):

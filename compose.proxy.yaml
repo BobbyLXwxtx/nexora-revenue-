@@ -8,6 +8,7 @@ services:
       NEXORA_CRM_API_ENABLED: "false"
       NEXORA_TWILIO_ENABLED: "false"
       NEXORA_GRAPH_MAIL_ENABLED: "false"
+      NEXORA_GITHUB_WEBHOOK_ENABLED: "false"
     expose:
       - "8000"
     healthcheck:
@@ -15,7 +16,7 @@ services:
         - CMD
         - python
         - -c
-        - "import socket; connection = socket.create_connection(('127.0.0.1', 8000), 2); connection.close()"
+        - "import urllib.request; response = urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2); assert response.status == 200"
       interval: 2s
       timeout: 3s
       retries: 15
@@ -38,6 +39,14 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    environment:
+      NGINX_ENVSUBST_OUTPUT_DIR: /tmp
+      NEXORA_DASHBOARD_AUTH_ENABLED: ${NEXORA_DASHBOARD_AUTH_ENABLED:-false}
+      NEXORA_ENTRA_BROWSER_CLIENT_ID: ${NEXORA_ENTRA_BROWSER_CLIENT_ID:-}
+      NEXORA_ENTRA_TENANT_ID: ${NEXORA_ENTRA_TENANT_ID:-}
+      NEXORA_ENTRA_CRM_API_SCOPE: ${NEXORA_ENTRA_CRM_API_SCOPE:-}
+      NEXORA_DASHBOARD_REDIRECT_URI: ${NEXORA_DASHBOARD_REDIRECT_URI:-}
+      NEXORA_DASHBOARD_LOGOUT_REDIRECT_URI: ${NEXORA_DASHBOARD_LOGOUT_REDIRECT_URI:-}
     ports:
       - "127.0.0.1:8080:8080"
     networks:

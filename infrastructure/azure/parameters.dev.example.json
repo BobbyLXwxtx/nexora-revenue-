@@ -16,6 +16,54 @@
     },
     "appServiceSkuName": {
       "value": "B1"
+    },
+    "createCycleJobIdentity": {
+      "value": false
+    },
+    "enableCycleJob": {
+      "value": false
+    },
+    "enableGithubWebhook": {
+      "value": false
+    },
+    "githubWebhookSecretUri": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "engineeringIngressDatabaseHost": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "engineeringIngressDatabaseName": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "engineeringIngressDatabaseCaPath": {
+      "value": "/etc/ssl/certs/ca-certificates.crt"
+    },
+    "cycleJobImage": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "containerRegistryName": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "containerRegistryServer": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "apiContainerImage": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "apiVnetIntegrationSubnetId": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "cycleJobInfrastructureSubnetId": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "cycleJobDatabaseHost": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "cycleJobDatabaseName": {
+      "value": "__NOT_CONFIGURED__"
+    },
+    "cycleJobDatabaseCaPath": {
+      "value": "/etc/ssl/certs/ca-certificates.crt"
     }
   }
 }

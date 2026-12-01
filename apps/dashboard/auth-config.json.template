@@ -1,0 +1,8 @@
+{
+  "enabled": "$NEXORA_DASHBOARD_AUTH_ENABLED",
+  "clientId": "$NEXORA_ENTRA_BROWSER_CLIENT_ID",
+  "tenantId": "$NEXORA_ENTRA_TENANT_ID",
+  "apiScope": "$NEXORA_ENTRA_CRM_API_SCOPE",
+  "redirectUri": "$NEXORA_DASHBOARD_REDIRECT_URI",
+  "logoutRedirectUri": "$NEXORA_DASHBOARD_LOGOUT_REDIRECT_URI"
+}

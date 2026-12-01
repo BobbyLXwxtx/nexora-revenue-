@@ -35,9 +35,60 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install project
-        run: python -m pip install -e ".[dev,postgres]"
+        run: python -m pip install ".[dev,postgres]"
       - name: Ruff
         run: ruff check .
+      - name: Dependency vulnerability audit
+        run: |
+          python -m pip install "pip-audit>=2.7,<3"
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+          requirements = set(project.get("dependencies", []))
+          requirements.add("pip-audit>=2.7,<3")
+          for group in project.get("optional-dependencies", {}).values():
+              requirements.update(group)
+          Path("/tmp/nexora-audit-requirements.txt").write_text(
+              "\n".join(sorted(requirements)) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          pip-audit --strict --requirement /tmp/nexora-audit-requirements.txt
+      - name: Validate Azure Bicep infrastructure
+        run: |
+          curl --fail --silent --show-error --location \
+            https://github.com/Azure/bicep/releases/download/v0.49.2/bicep-linux-x64 \
+            --output /tmp/bicep
+          chmod 0755 /tmp/bicep
+          /tmp/bicep --version
+          /tmp/bicep build infrastructure/azure/main.bicep --stdout > /tmp/nexora-azure-template.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          template = json.loads(Path("/tmp/nexora-azure-template.json").read_text(encoding="utf-8"))
+          def reject_duplicate_keys(pairs):
+              result = {}
+              for key, value in pairs:
+                  if key in result:
+                      raise ValueError(f"duplicate_json_key:{key}")
+                  result[key] = value
+              return result
+
+          parameters = json.loads(
+              Path("infrastructure/azure/parameters.dev.example.json").read_text(encoding="utf-8"),
+              object_pairs_hook=reject_duplicate_keys,
+          )
+          assert parameters["parameters"]["deployResources"]["value"] is False
+          assert parameters["parameters"]["createCycleJobIdentity"]["value"] is False
+          assert parameters["parameters"]["enableCycleJob"]["value"] is False
+          assert parameters["parameters"]["enableGithubWebhook"]["value"] is False
+          assert parameters["parameters"]["apiContainerImage"]["value"] == "__NOT_CONFIGURED__"
+          assert parameters["parameters"]["apiVnetIntegrationSubnetId"]["value"] == "__NOT_CONFIGURED__"
+          assert set(parameters["parameters"]).issubset(template["parameters"])
+          PY
       - name: Apply PostgreSQL migrations
         run: python -m control_plane.migrations
       - name: Apply least-privilege service role grants
@@ -46,6 +97,10 @@ jobs:
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE nexora_crm_ci LOGIN PASSWORD 'ci-only-identity-test-password' NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT nexora_crm_api TO nexora_crm_ci"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE nexora_decision_ci LOGIN PASSWORD 'ci-only-decision-identity-password' NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT nexora_decision_runtime TO nexora_decision_ci"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE nexora_event_ingress_ci LOGIN PASSWORD 'ci-only-event-ingress-password' NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT nexora_event_ingress TO nexora_event_ingress_ci"
       - name: Unit and database integration tests
         run: pytest
       - name: Verify migration replay is idempotent
@@ -63,4 +118,80 @@ jobs:
           test "$healthy" = true
           curl --fail --silent http://127.0.0.1:8080/ | grep -q "Executive control dashboard"
           curl --fail --silent http://127.0.0.1:8080/dashboard.js | grep -q "refresh-metrics"
+          curl --fail --silent http://127.0.0.1:8080/auth-config.json > /tmp/nexora-auth-config.json
+          python -c "import json; config=json.load(open('/tmp/nexora-auth-config.json', encoding='utf-8')); assert config['enabled'] == 'false'; assert config['clientId'] == ''"
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/api/crm/metrics)" = "503"
+
+  internal-preview-package:
+    needs: quality
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify preview package contains no tracked credentials or unsafe runtime flags
+        run: |
+          python - <<'PY'
+          import subprocess
+          from pathlib import PurePosixPath
+
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          blocked = []
+          for name in filter(None, tracked):
+              path = PurePosixPath(name)
+              lower = name.lower()
+              if path.name.lower().startswith(".env") and path.name.lower() != ".env.example":
+                  blocked.append(name)
+              if path.suffix.lower() in {".pem", ".key", ".p12", ".pfx", ".jks"}:
+                  blocked.append(name)
+              if path.name.lower() in {"id_rsa", "id_ed25519", "credentials.json"}:
+                  blocked.append(name)
+          if blocked:
+              raise SystemExit("unsafe_tracked_files:" + ",".join(sorted(set(blocked))))
+
+          compose = open("compose.proxy.yaml", encoding="utf-8").read()
+          required_disabled = (
+              'NEXORA_CRM_API_ENABLED: "false"',
+              'NEXORA_TWILIO_ENABLED: "false"',
+              'NEXORA_GRAPH_MAIL_ENABLED: "false"',
+              'NEXORA_GITHUB_WEBHOOK_ENABLED: "false"',
+          )
+          missing = [value for value in required_disabled if value not in compose]
+          if missing:
+              raise SystemExit("preview_integrations_not_disabled:" + ",".join(missing))
+
+          assert '127.0.0.1:8080:8080' in compose, "preview_proxy_must_bind_loopback_only"
+          print(f"Preview safety checks passed for {len(tracked)} tracked files.")
+          PY
+      - name: Create credential-free Windows preview bundle
+        run: |
+          set -euo pipefail
+          mkdir -p dist/stage
+          git archive --format=tar "${GITHUB_SHA}" | tar -xf - -C dist/stage
+          cat > dist/stage/PREVIEW-BUILD.txt <<EOF
+          NEXORA INTERNAL DEVELOPMENT PREVIEW
+          Source commit: ${GITHUB_SHA}
+          Branch: ${GITHUB_REF_NAME}
+          CI run: ${GITHUB_RUN_ID}
+
+          This bundle starts a loopback-only development preview.
+          It is not an Azure deployment or production release.
+          CRM, Twilio, Outlook and GitHub webhook integrations are disabled.
+          Do not add production secrets or expose port 8080 to the network.
+          EOF
+          mkdir -p dist/package
+          (cd dist/stage && zip -qr ../package/NEXORA-internal-preview-${GITHUB_SHA}.zip .)
+          unzip -t "dist/package/NEXORA-internal-preview-${GITHUB_SHA}.zip"
+          sha256sum "dist/package/NEXORA-internal-preview-${GITHUB_SHA}.zip" | tee dist/package/SHA256SUMS.txt
+      - name: Upload internal preview bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nexora-internal-preview-${{ github.sha }}
+          path: |
+            dist/package/NEXORA-internal-preview-${{ github.sha }}.zip
+            dist/package/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

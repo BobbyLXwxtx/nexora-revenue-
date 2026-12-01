@@ -22,10 +22,12 @@ superusers, replication roles, or anyone able to disable triggers.
 | `nexora_crm_api` | No | Scoped CRM lead reads and approved status/owner updates; no consent or source-field mutation |
 | `nexora_twilio_intake` | No | Insert inbound leads, staff-review tasks, call events, and required audit events; no outbound actions |
 | `nexora_email_draft_runtime` | No | Read active approved templates/consent/suppression and transition draft outbox; no consent/template administration |
+| `nexora_decision_runtime` | No | Append/read decision evaluations, safe assumptions, cycle summaries and engineering work items; no CRM or policy mutation; cannot finalize backlog items |
+| `nexora_engineering_approver` | No | Reserved, unassigned group for independent terminal backlog decisions; no login, membership or table/schema grants are provisioned |
 | `nexora_consent_admin` | No | Insert consent evidence, revocations, and suppression records through governed compliance workflows |
 | `nexora_template_registry` | No | Insert approved immutable email templates only after policy activation and separate approval |
 
-The application composition roots require three distinct connection settings: `NEXORA_TWILIO_DATABASE_URL`, `NEXORA_CRM_API_DATABASE_URL`, and `NEXORA_OUTLOOK_DATABASE_URL`. A legacy shared `NEXORA_DATABASE_URL` is not accepted by these services. Each URL must authenticate as its corresponding least-privilege principal; do not point multiple settings at the same login. Production login principals should be separate Entra/workload identities or tightly managed
+The application composition roots require three distinct connection settings: `NEXORA_TWILIO_DATABASE_URL`, `NEXORA_CRM_API_DATABASE_URL`, and `NEXORA_OUTLOOK_DATABASE_URL`, and the dedicated decision ledger role (when its persistence adapter is hosted). A legacy shared `NEXORA_DATABASE_URL` is not accepted by these services. Each URL must authenticate as its corresponding least-privilege principal; do not point multiple settings at the same login. Production login principals should be separate Entra/workload identities or tightly managed
 service identities. Grant membership only to the specific service principal that requires it.
 Do not grant application logins membership in the migration-owner role.
 

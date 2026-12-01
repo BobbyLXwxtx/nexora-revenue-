@@ -74,12 +74,23 @@ try {
     }
     if (-not $ready) { throw "Local PostgreSQL did not become ready." }
 
+    Invoke-DockerCompose -Arguments @("build", "api")
+
     $adminDsn = "postgresql://nexora_migrator:$($values['NEXORA_LOCAL_DB_ADMIN_PASSWORD'])@database:5432/nexora_dev"
     Invoke-DockerCompose -Arguments @(
         "run", "--rm", "--no-deps",
         "-e", "DATABASE_URL=$adminDsn",
         "api", "python", "-m", "control_plane.migrations"
     )
+
+    $migrationCount = (& docker compose @composeFiles exec -T database psql -U nexora_migrator -d nexora_dev -Atq -c "SELECT count(*) FROM schema_migrations;").Trim()
+    if ($LASTEXITCODE -ne 0 -or [int]$migrationCount -ne 18) {
+        throw "Expected 18 applied SQL migrations; found $migrationCount. Service grants were not applied."
+    }
+    $crmTable = (& docker compose @composeFiles exec -T database psql -U nexora_migrator -d nexora_dev -Atq -c "SELECT (to_regclass('public.crm_leads') IS NOT NULL)::text;").Trim()
+    if ($LASTEXITCODE -ne 0 -or $crmTable -ne "true") {
+        throw "Expected CRM schema tables were not found. Service grants were not applied."
+    }
 
     $databaseId = (& docker compose @composeFiles ps -q database).Trim()
     if (-not $databaseId) { throw "Local database container ID not found." }

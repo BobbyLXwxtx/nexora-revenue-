@@ -8,6 +8,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY control_plane ./control_plane
 COPY integrations ./integrations
+COPY database ./database
 RUN pip install --no-cache-dir ".[server,postgres,identity,microsoft365,azure]"
 
 RUN useradd --system --uid 10001 --create-home nexora

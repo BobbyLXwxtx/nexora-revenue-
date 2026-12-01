@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param()
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\\..")).Path
 $composeFiles = @("-f", "compose.proxy.yaml", "-f", "compose.local-full.yaml")
 $logDirectory = Join-Path $env:LOCALAPPDATA "NEXORA\\logs"
@@ -21,10 +21,12 @@ try {
         exit 2
     }
 
-    & docker compose @composeFiles up --detach database api 2>&1 | ForEach-Object {
-        Write-CycleLog ("compose: " + [string]$_)
+    $composeOutput = & docker compose @composeFiles up --detach database api 2>&1
+    $composeExitCode = $LASTEXITCODE
+    foreach ($line in $composeOutput) {
+        Write-CycleLog ("compose: " + [string]$line)
     }
-    if ($LASTEXITCODE -ne 0) {
+    if ($composeExitCode -ne 0) {
         Write-CycleLog "failed: could not ensure database and API services are running."
         exit 2
     }

@@ -44,7 +44,7 @@ try {
         }
     }
 
-    foreach ($name in @("NEXORA_LOCAL_DB_ADMIN_PASSWORD", "NEXORA_LOCAL_DECISION_PASSWORD")) {
+    foreach ($name in @("NEXORA_LOCAL_DB_ADMIN_PASSWORD", "NEXORA_LOCAL_DECISION_PASSWORD", "NEXORA_LOCAL_CRM_PASSWORD")) {
         if (-not $values.ContainsKey($name) -or [string]::IsNullOrWhiteSpace($values[$name])) {
             $values[$name] = New-LocalSecret
         }
@@ -53,9 +53,28 @@ try {
         }
     }
 
-    $preserved = @($existingLines | Where-Object { $_ -notmatch '^\s*(NEXORA_LOCAL_DB_ADMIN_PASSWORD|NEXORA_LOCAL_DECISION_PASSWORD)=' })
+    foreach ($name in @("NEXORA_LOCAL_CRM_ENCRYPTION_KEY", "NEXORA_LOCAL_CRM_FINGERPRINT_KEY")) {
+        if (-not $values.ContainsKey($name) -or [string]::IsNullOrWhiteSpace($values[$name])) {
+            $bytes = New-Object byte[] 32
+            $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+            try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+            $values[$name] = [Convert]::ToBase64String($bytes)
+        }
+        try {
+            $decoded = [Convert]::FromBase64String($values[$name])
+            if ($decoded.Length -ne 32) { throw "invalid_length" }
+        }
+        catch {
+            throw "$name must be a valid base64-encoded 32-byte key."
+        }
+    }
+
+    $preserved = @($existingLines | Where-Object { $_ -notmatch '^\s*(NEXORA_LOCAL_DB_ADMIN_PASSWORD|NEXORA_LOCAL_DECISION_PASSWORD|NEXORA_LOCAL_CRM_PASSWORD|NEXORA_LOCAL_CRM_ENCRYPTION_KEY|NEXORA_LOCAL_CRM_FINGERPRINT_KEY)=' })
     $preserved += "NEXORA_LOCAL_DB_ADMIN_PASSWORD=$($values['NEXORA_LOCAL_DB_ADMIN_PASSWORD'])"
     $preserved += "NEXORA_LOCAL_DECISION_PASSWORD=$($values['NEXORA_LOCAL_DECISION_PASSWORD'])"
+    $preserved += "NEXORA_LOCAL_CRM_PASSWORD=$($values['NEXORA_LOCAL_CRM_PASSWORD'])"
+    $preserved += "NEXORA_LOCAL_CRM_ENCRYPTION_KEY=$($values['NEXORA_LOCAL_CRM_ENCRYPTION_KEY'])"
+    $preserved += "NEXORA_LOCAL_CRM_FINGERPRINT_KEY=$($values['NEXORA_LOCAL_CRM_FINGERPRINT_KEY'])"
     Set-Content -LiteralPath $envPath -Value $preserved -Encoding ASCII
 
     $ignored = & git check-ignore .env
@@ -113,6 +132,21 @@ GRANT nexora_decision_runtime TO nexora_decision_local;
 '@.Replace("__DECISION_PASSWORD__", $decisionPassword)
     & docker compose @composeFiles exec -T database psql -U nexora_migrator -d nexora_dev -v ON_ERROR_STOP=1 -c $loginSql
     if ($LASTEXITCODE -ne 0) { throw "Dedicated decision-runtime login setup failed." }
+
+    $crmPassword = $values["NEXORA_LOCAL_CRM_PASSWORD"]
+    $crmLoginSql = @'
+DO $bootstrap$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_crm_local') THEN
+        CREATE ROLE nexora_crm_local LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+    END IF;
+END
+$bootstrap$;
+ALTER ROLE nexora_crm_local LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '__CRM_PASSWORD__';
+GRANT nexora_crm_api TO nexora_crm_local;
+'@.Replace("__CRM_PASSWORD__", $crmPassword)
+    & docker compose @composeFiles exec -T database psql -U nexora_migrator -d nexora_dev -v ON_ERROR_STOP=1 -c $crmLoginSql
+    if ($LASTEXITCODE -ne 0) { throw "Dedicated CRM database login setup failed." }
 
     Invoke-DockerCompose -Arguments @("up", "--detach", "api", "proxy")
 

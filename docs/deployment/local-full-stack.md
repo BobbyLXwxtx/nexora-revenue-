@@ -29,6 +29,14 @@ It does not print credentials. Never upload or commit `.env`. The migration admi
 
 The preflight cycle normally finds an empty queue. It does not instantiate AI agents or prove that a worker swarm is operating.
 
+To schedule the bounded decision cycle every 15 minutes while your Windows user is logged in, run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\local\\Register-NexoraLocalEngineeringCycle.ps1
+```
+
+The task uses the current Windows user's interactive session, starts only the database/API services it needs, verifies PostgreSQL readiness, and writes non-secret logs under `%LOCALAPPDATA%\\NEXORA\\logs`. It processes only already-authorized, version-bound observations; it is not an AI agent worker pool.
+
 ## What remains intentionally disabled
 
 The CRM API still requires a real Microsoft Entra tenant, browser/API registrations, role assignments, an approved user directory, and approved CRM database/encryption configuration. CRM activation must not be simulated with a caller-supplied identity or a shared administrator DSN.

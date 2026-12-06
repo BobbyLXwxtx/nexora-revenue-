@@ -4,6 +4,8 @@ Internal-first revenue operations platform for NEXORA AI.
 
 ## Engineering baseline
 
+The frozen internal MVP scope and repository audit are documented in [Lean MVP Build Baseline](docs/architecture/LEAN-MVP-BUILD-BASELINE.md).
+
 - Hosting target: Microsoft Azure, later; no cloud resources are provisioned.
 - CRM: internal PostgreSQL CRM with encrypted inbound lead intake, idempotency, provenance, staff-review tasks, and append-only event history.
 - Voice: Twilio inbound-only adapter and ASGI app; disabled by default and not connected to a live account.

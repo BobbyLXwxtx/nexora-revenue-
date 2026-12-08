@@ -182,14 +182,24 @@ class PostgresMockExecutionGateway:
 
                 cursor.execute(
                     """
-                    SELECT pv.content, pv.expires_at
+                    SELECT pv.content, pv.expires_at,
+                           pva.activation_id = (
+                               SELECT latest.activation_id
+                                 FROM policy_version_activations AS latest
+                                 JOIN policy_versions AS latest_version
+                                   ON latest_version.policy_version_id = latest.policy_version_id
+                                WHERE latest_version.artifact_id = pv.artifact_id
+                                  AND latest.effective_at <= now()
+                                ORDER BY latest.effective_at DESC, latest.created_at DESC
+                                LIMIT 1
+                           ) AS is_current
                       FROM policy_versions AS pv
                       JOIN policy_version_activations AS pva
                         ON pva.policy_version_id = pv.policy_version_id
                      WHERE pv.policy_version_id = %s
                        AND pva.effective_at <= now()
                        AND (pv.expires_at IS NULL OR pv.expires_at > now())
-                     ORDER BY pva.effective_at DESC
+                     ORDER BY pva.effective_at DESC, pva.created_at DESC
                      LIMIT 1
                     """,
                     (UUID(approval.policy_version_id),),
@@ -198,6 +208,9 @@ class PostgresMockExecutionGateway:
                 if policy_row is None:
                     return self._block(cursor, request_uuid, actor_id, action_key,
                                        "approved_policy_not_effective")
+                if not policy_row[2]:
+                    return self._block(cursor, request_uuid, actor_id, action_key,
+                                       "approved_policy_not_current")
                 policy_content = policy_row[0]
                 allowed_actions = policy_content.get("allowed_actions", [])
                 if action_key not in allowed_actions:

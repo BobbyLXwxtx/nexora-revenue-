@@ -10,6 +10,7 @@ constructing a repository:
 | CRM API | `nexora_crm_api` |
 | Twilio inbound intake | `nexora_twilio_intake` |
 | Outlook draft runtime | `nexora_email_draft_runtime` |
+| Decision ledger | `nexora_decision_runtime` |
 
 The verifier checks the authenticated `session_user`, requires
 `current_user = session_user` (rejecting `SET ROLE` impersonation), requires a
@@ -45,7 +46,7 @@ A DBA must perform this separately for each real environment:
    membership through the approved DBA change process. Record the change in the
    external administrative audit system.
 
-The CRM, Twilio, and Outlook runtimes reject a shared or cross-service login.
+The CRM, Twilio, Outlook and decision-ledger runtimes reject a shared or cross-service login.
 They do not fall back to a privileged DSN if identity verification fails.
 
 ## CI verification

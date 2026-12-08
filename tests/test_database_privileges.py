@@ -18,6 +18,8 @@ def test_service_roles_are_non_login_and_non_admin() -> None:
         "nexora_crm_api",
         "nexora_email_draft_runtime",
         "nexora_readonly_analyst",
+        "nexora_decision_runtime",
+        "nexora_event_ingress",
     }
     with psycopg.connect(DSN) as connection:
         with connection.cursor() as cursor:
@@ -59,6 +61,13 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
         },
         "nexora_email_draft_runtime": {
             ("approved_email_templates", "SELECT"): True,
+            ("policy_versions", "SELECT"): True,
+            ("policy_version_activations", "SELECT"): True,
+            ("approval_decisions", "SELECT"): True,
+            ("policy_versions", "INSERT"): False,
+            ("policy_versions", "UPDATE"): False,
+            ("policy_version_activations", "INSERT"): False,
+            ("approval_decisions", "INSERT"): False,
             ("email_consent_records", "SELECT"): True,
             ("email_draft_outbox", "SELECT"): True,
             ("email_draft_outbox", "INSERT"): False,
@@ -75,6 +84,36 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
             ("crm_follow_up_tasks", "SELECT"): True,
             ("audit_events", "INSERT"): False,
         },
+        "nexora_event_ingress": {
+            ("engineering_external_event_receipts", "SELECT"): True,
+            ("engineering_external_event_receipts", "INSERT"): True,
+            ("audit_events", "INSERT"): True,
+            ("engineering_observations", "SELECT"): False,
+            ("decision_evaluations", "SELECT"): False,
+            ("crm_leads", "SELECT"): False,
+            ("crm_leads", "INSERT"): False,
+        },
+        "nexora_decision_runtime": {
+            ("policy_versions", "SELECT"): False,
+            ("policy_version_activations", "SELECT"): False,
+            ("policy_versions", "INSERT"): False,
+            ("policy_versions", "UPDATE"): False,
+            ("policy_version_activations", "INSERT"): False,
+            ("policy_version_activations", "UPDATE"): False,
+            ("decision_evaluations", "SELECT"): True,
+            ("decision_evaluations", "INSERT"): True,
+            ("assumption_records", "INSERT"): True,
+            ("autonomous_cycle_runs", "INSERT"): True,
+            ("engineering_work_items", "INSERT"): True,
+            ("engineering_work_item_events", "INSERT"): True,
+            ("engineering_observations", "SELECT"): True,
+            ("engineering_observations", "INSERT"): True,
+            ("engineering_observation_events", "SELECT"): True,
+            ("engineering_observation_events", "INSERT"): True,
+            ("audit_events", "INSERT"): True,
+            ("crm_leads", "SELECT"): False,
+            ("crm_leads", "UPDATE"): False,
+        },
     }
     with psycopg.connect(DSN) as connection:
         with connection.cursor() as cursor:
@@ -87,6 +126,64 @@ def test_service_roles_have_only_their_documented_table_privileges() -> None:
                     assert cursor.fetchone()[0] is expected, (
                         f"{role} unexpected {privilege} on {table}"
                     )
+            allowed_policy_columns = [
+                ("nexora_decision_runtime", "policy_artifacts", "artifact_id"),
+                ("nexora_decision_runtime", "policy_artifacts", "artifact_type"),
+                ("nexora_decision_runtime", "policy_artifacts", "artifact_key"),
+                ("nexora_decision_runtime", "policy_versions", "policy_version_id"),
+                ("nexora_decision_runtime", "policy_versions", "artifact_id"),
+                ("nexora_decision_runtime", "policy_versions", "expires_at"),
+                ("nexora_decision_runtime", "policy_version_activations", "activation_id"),
+                ("nexora_decision_runtime", "policy_version_activations", "policy_version_id"),
+                ("nexora_decision_runtime", "policy_version_activations", "effective_at"),
+                ("nexora_decision_runtime", "policy_version_activations", "created_at"),
+            ]
+            for role, table, column in allowed_policy_columns:
+                cursor.execute(
+                    "SELECT has_column_privilege(%s, %s, %s, 'SELECT')",
+                    (role, table, column),
+                )
+                assert cursor.fetchone()[0] is True
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_artifacts', 'owner_id', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_artifacts', 'classification', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_event_ingress', "
+                "'policy_artifacts', 'artifact_key', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_versions', 'content', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_versions', 'checksum_sha256', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_version_activations', 'proposal_id', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_version_activations', 'approval_id', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_column_privilege('nexora_decision_runtime', "
+                "'policy_version_activations', 'activated_by', 'SELECT')"
+            )
+            assert cursor.fetchone()[0] is False
 
 
 def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
@@ -138,12 +235,20 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                     "SELECT has_column_privilege(%s, %s, %s, %s)",
                     (role, table, column, privilege),
                 )
-                assert cursor.fetchone()[0] is False, (
-                    f"{role} unexpectedly has {privilege} on {table}.{column}"
-                )
+                assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_table_privilege('nexora_engineering_approver', "
+                "'engineering_work_item_events', 'INSERT')"
+            )
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT has_schema_privilege('nexora_engineering_approver', 'public', 'CREATE')"
+            )
+            assert cursor.fetchone()[0] is False
 
             immutable = [
                 "policy_versions",
+                "policy_version_activations",
                 "approval_decisions",
                 "governance_authority_grants",
                 "governance_authority_revocations",
@@ -157,12 +262,23 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                 "email_consent_revocations",
                 "email_suppression_records",
                 "email_draft_events",
+                "decision_evaluations",
+                "assumption_records",
+                "autonomous_cycle_runs",
+                "engineering_work_items",
+                "engineering_work_item_events",
+                "engineering_observations",
+                "engineering_observation_events",
+                "engineering_external_event_receipts",
+                "engineering_external_receipt_events",
             ]
             roles = [
                 "nexora_twilio_intake",
                 "nexora_crm_api",
                 "nexora_email_draft_runtime",
                 "nexora_readonly_analyst",
+                "nexora_decision_runtime",
+                "nexora_event_ingress",
             ]
             for role in roles:
                 for table in immutable:
@@ -176,6 +292,26 @@ def test_sensitive_column_and_append_only_privileges_are_denied() -> None:
                         )
 
 
+
+def test_engineering_approver_role_is_unassigned_and_not_inherited() -> None:
+    import psycopg
+
+    with psycopg.connect(DSN) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole
+                  FROM pg_roles
+                 WHERE rolname = 'nexora_engineering_approver'
+                """
+            )
+            assert cursor.fetchone() == (False, False, False, False)
+            cursor.execute(
+                "SELECT pg_has_role('nexora_decision_runtime', "
+                "'nexora_engineering_approver', 'MEMBER')"
+            )
+            assert cursor.fetchone()[0] is False
+
 def test_service_roles_cannot_create_schema_objects() -> None:
     import psycopg
 
@@ -186,6 +322,8 @@ def test_service_roles_cannot_create_schema_objects() -> None:
                 "nexora_crm_api",
                 "nexora_email_draft_runtime",
                 "nexora_readonly_analyst",
+                "nexora_decision_runtime",
+                "nexora_event_ingress",
             ):
                 cursor.execute(
                     "SELECT has_schema_privilege(%s, 'public', 'CREATE')",

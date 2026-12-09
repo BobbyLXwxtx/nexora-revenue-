@@ -11,7 +11,7 @@
 
 NEXORA should operate as a service-led business with a narrow software-enabled delivery workflow. Sell a specific funding/procurement intelligence outcome first; automate only the repeatable steps proven by paid delivery.
 
-**Go-to-market status: CONDITIONAL / NOT PUBLICLY LIVE.** Historical Shopify evidence recorded 26 sessions and 0 orders over 30 days. The store's connected identity was still “My Store” on the last verified store-info read (2026-12-09). A NEXORA-branded theme revision had previously been saved but not published. Payment capture/fulfilment, public identity and policies, production security/operations, and inbound voice reliability were not all verified. Do not represent the business as launched or the storefront as live-ready.
+**Go-to-market status: CONDITIONAL / NOT PUBLICLY LIVE.** The refreshed ShopifyQL report for 2026-11-10 through 2026-12-09 recorded 31 sessions, 0 orders, C$0 sales and 0% conversion. The store's connected identity was still “My Store” on the last verified store-info read (2026-12-09). The Shopify Admin now reports the theme named “Nexora” as MAIN; this confirms its live-theme designation, but not that checkout, fulfilment, public identity or policy gates are complete. Payment capture/fulfilment, public identity and policies, production security/operations, and inbound voice reliability were not all verified. Do not represent the business as launched or the storefront as live-ready.
 
 ## 2. Revenue opportunities — ranked
 
@@ -189,9 +189,9 @@ Public launch remains blocked until all are evidenced:
 
 Last verified connected Shopify identity (2026-12-09): store display name “My Store”, domain nexoragrant.myshopify.com, CAD, Canada, America/Edmonton timezone. This is a connected account detail, not proof that the public storefront is ready.
 
-Prior recorded analytics: 26 sessions, 0 orders, 0% conversion over 30 days (historical snapshot; refresh before decisions). No verified first sale, customer payment, MRR or recurring customer count is established by this plan.
+Refreshed ShopifyQL analytics on 2026-12-09: 31 sessions, 0 orders, C$0 sales and 0% conversion over 2026-11-10 through 2026-12-09. No verified first sale, customer payment, MRR or recurring customer count is established by this plan.
 
-The previously saved NEXORA-branded theme was not published. Do not publish it from this plan. The user has not authorized publication in this instruction.
+Shopify Admin read on 2026-12-09 reports the “Nexora” theme as MAIN. Do not make further theme or storefront changes without a specific authorization.
 
 ## 13. Operating cadence
 

@@ -6,10 +6,11 @@ Internal-first revenue operations platform for NEXORA AI.
 
 The frozen internal MVP scope and repository audit are documented in [Lean MVP Build Baseline](docs/architecture/LEAN-MVP-BUILD-BASELINE.md).
 The stateless role prompts, strict JSON contracts, validation rules, and execution boundaries are defined in [Agent Contract and Orchestration Standard](docs/architecture/AGENT-CONTRACT-AND-ORCHESTRATION.md).
+The inbound voice-agent design and internal ElevenLabs draft are documented in [ElevenLabs Inbound Voice Integration](docs/architecture/ELEVENLABS-INBOUND-VOICE-INTEGRATION.md).
 
 - Hosting target: Microsoft Azure, later; no cloud resources are provisioned.
 - CRM: internal PostgreSQL CRM with encrypted inbound lead intake, idempotency, provenance, staff-review tasks, and append-only event history.
-- Voice: Twilio inbound-only adapter and ASGI app; disabled by default and not connected to a live account.
+- Voice: ElevenLabs is the conversational voice-agent layer for an internal inbound-only draft. Phone transport (Twilio or AgentPhone) remains separate, disabled/unconnected, and not production-ready.
 - Email: Microsoft Graph / Outlook draft-only adapter with Entra token provider, approved-template enforcement, consent/suppression checks, and persistent reconciliation outbox. Sending is not implemented.
 - Azure: deployment-disabled Bicep baseline for App Service, Key Vault, Log Analytics, and Application Insights; no resources are provisioned.
 - Development: local-first Python modular monolith; PostgreSQL is the target data store.
@@ -34,7 +35,6 @@ Requires Python 3.12+ and PostgreSQL 16 for database integration tests.
 py -3.12 -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
 python -m pip install -e ".[dev,postgres,server,microsoft365,identity]"
-python -m control_plane.migrations
 pytest
 ```
 

@@ -95,3 +95,44 @@ def test_composio_webhook_rejects_reused_id_with_mismatched_body() -> None:
             secret="right-secret",
             now_seconds=1_800_000_000,
         )
+
+
+
+def test_composio_webhook_accepts_signature_without_version_prefix() -> None:
+    secret = "test-webhook-secret"
+    webhook_id = "msg_unprefixed"
+    timestamp = "1800000000"
+    raw, signature = signed_event(
+        secret,
+        webhook_id,
+        timestamp,
+        {"id": webhook_id, "type": "composio.trigger.message"},
+    )
+    event = verify_composio_webhook(
+        raw_body=raw,
+        webhook_id=webhook_id,
+        webhook_timestamp=timestamp,
+        webhook_signature=signature.removeprefix("v1,"),
+        secret=secret,
+        now_seconds=1_800_000_000,
+    )
+    assert event.webhook_id == webhook_id
+
+
+def test_composio_webhook_rejects_overlong_identifier() -> None:
+    webhook_id = "x" * 241
+    raw, signature = signed_event(
+        "secret",
+        webhook_id,
+        "1800000000",
+        {"id": webhook_id, "type": "composio.trigger.message"},
+    )
+    with pytest.raises(ComposioWebhookVerificationError, match="id_too_long"):
+        verify_composio_webhook(
+            raw_body=raw,
+            webhook_id=webhook_id,
+            webhook_timestamp="1800000000",
+            webhook_signature=signature,
+            secret="secret",
+            now_seconds=1_800_000_000,
+        )

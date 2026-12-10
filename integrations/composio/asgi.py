@@ -134,8 +134,8 @@ class ComposioWebhookASGI:
         import psycopg
         return psycopg.connect(
             self._database_url,
-            connect_timeout=2,
-            options="-c statement_timeout=1500 -c lock_timeout=500",
+            connect_timeout=1,
+            options="-c statement_timeout=800 -c lock_timeout=300",
         )
 
     def _persist_event(self, event: VerifiedComposioEvent) -> bool:

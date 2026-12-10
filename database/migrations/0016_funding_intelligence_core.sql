@@ -18,7 +18,8 @@ CREATE TABLE organizations (
         annual_revenue_cad IS NULL OR annual_revenue_cad >= 0
     ),
     website_url TEXT,
-    -- Contact PII is encrypted by the application before persistence.
+    -- Ciphertext-only storage slots. Do not write plaintext until the application encryption
+    -- and key-management adapter is implemented and independently tested.
     contact_name_ciphertext BYTEA,
     contact_email_ciphertext BYTEA,
     contact_email_hmac CHAR(64),
@@ -105,8 +106,23 @@ CREATE TABLE opportunities (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (amount_min_cad IS NULL OR amount_max_cad IS NULL OR amount_max_cad >= amount_min_cad),
-    CHECK (status NOT IN ('open', 'closing_soon') OR verification_status IN ('source_checked', 'human_verified')),
-    CHECK (verification_status <> 'human_verified' OR (source_url IS NOT NULL AND source_checked_at IS NOT NULL AND verified_by IS NOT NULL))
+    CHECK (
+        status NOT IN ('open', 'closing_soon') OR (
+            verification_status IN ('source_checked', 'human_verified')
+            AND source_url IS NOT NULL
+            AND length(trim(source_url)) > 0
+            AND source_checked_at IS NOT NULL
+        )
+    ),
+    CHECK (
+        verification_status <> 'human_verified' OR (
+            source_url IS NOT NULL
+            AND length(trim(source_url)) > 0
+            AND source_checked_at IS NOT NULL
+            AND verified_by IS NOT NULL
+            AND length(trim(verified_by)) > 0
+        )
+    )
 );
 
 CREATE UNIQUE INDEX opportunities_source_identity_uq
@@ -245,7 +261,10 @@ CREATE TABLE applications (
     CHECK (
         NOT submission_approved
         OR (
-            submission_approval_id IS NOT NULL
+            human_reviewed
+            AND human_reviewed_by IS NOT NULL
+            AND human_reviewed_at IS NOT NULL
+            AND submission_approval_id IS NOT NULL
             AND submission_approved_by IS NOT NULL
             AND submission_approved_at IS NOT NULL
         )
@@ -271,7 +290,6 @@ CREATE TABLE documents (
         'google_drive', 'onedrive', 'sharepoint', 'dropbox', 'notion', 'other'
     )),
     external_file_id TEXT NOT NULL,
-    external_file_url TEXT,
     document_type TEXT NOT NULL,
     file_name TEXT,
     mime_type TEXT,
@@ -484,7 +502,7 @@ FOR EACH ROW EXECUTE FUNCTION reject_funding_activity_mutation();
 COMMENT ON TABLE composio_connections IS
     'References Composio connected accounts only. Never store provider OAuth/API credentials or tokens.';
 COMMENT ON TABLE documents IS
-    'Metadata and external provider references only. File bytes remain in the connected document provider.';
+    'Metadata and provider file IDs only. File bytes and access URLs are fetched through the connected provider and not stored here.';
 COMMENT ON TABLE activity_log IS
     'Append-only domain activity ledger. Store redacted metadata and link to the tamper-evident audit_events chain.';
 COMMENT ON COLUMN opportunity_scores.win_probability IS

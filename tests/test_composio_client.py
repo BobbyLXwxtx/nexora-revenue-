@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import json
-from urllib.error import URLError
-
 import pytest
 
 from integrations.composio.client import (
@@ -136,3 +134,56 @@ def test_registry_requires_exact_slug_and_complete_schema() -> None:
     ))
     with pytest.raises(ValueError, match="required_argument_missing"):
         registry.resolve("documents.create_draft", {})
+
+
+
+def test_registry_applies_nested_composio_json_schema() -> None:
+    schema = {
+        "type": "object",
+        "required": ["query", "numResults"],
+        "properties": {
+            "query": {"type": "string", "minLength": 1, "maxLength": 120},
+            "numResults": {"type": "integer", "minimum": 1, "maximum": 20},
+            "contents": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "boolean"},
+                },
+                "additionalProperties": False,
+            },
+        },
+        "additionalProperties": False,
+    }
+    registry = ComposioActionRegistry((
+        ComposioAction(
+            action_key="opportunity.discovery.search",
+            toolkit_slug="exa",
+            tool_slug="EXA_SEARCH",
+            required_arguments=frozenset({"query", "numResults"}),
+            allowed_arguments=frozenset({"query", "numResults", "contents"}),
+            input_schema=schema,
+        ),
+    ))
+    action, validated = registry.resolve(
+        "opportunity.discovery.search",
+        {"query": "Alberta community infrastructure grant 2027", "numResults": 10,
+         "contents": {"text": True}},
+    )
+    assert action.tool_slug == "EXA_SEARCH"
+    assert validated["numResults"] == 10
+
+    with pytest.raises(ValueError, match="type_invalid"):
+        registry.resolve(
+            "opportunity.discovery.search",
+            {"query": "funding", "numResults": "10"},
+        )
+    with pytest.raises(ValueError, match="not_allowlisted"):
+        registry.resolve(
+            "opportunity.discovery.search",
+            {"query": "funding", "numResults": 10, "send_email": True},
+        )
+    with pytest.raises(ValueError, match="too_long"):
+        registry.resolve(
+            "opportunity.discovery.search",
+            {"query": "x" * 121, "numResults": 10},
+        )

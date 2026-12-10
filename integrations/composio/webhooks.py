@@ -42,6 +42,8 @@ def verify_composio_webhook(
     """Verify HMAC-SHA256 over id.timestamp.raw_body using constant-time comparison."""
     if not all((raw_body, webhook_id, webhook_timestamp, webhook_signature, secret)):
         raise ComposioWebhookVerificationError("composio_webhook_headers_or_secret_missing")
+    if len(webhook_id) > 240:
+        raise ComposioWebhookVerificationError("composio_webhook_id_too_long")
     if tolerance_seconds <= 0:
         raise ValueError("composio_webhook_tolerance_must_be_positive")
 
@@ -85,6 +87,8 @@ def verify_composio_webhook(
     event_type = payload.get("type")
     if not isinstance(event_type, str) or not event_type:
         raise ComposioWebhookVerificationError("composio_webhook_event_type_missing")
+    if len(event_type) > 160:
+        raise ComposioWebhookVerificationError("composio_webhook_event_type_too_long")
 
     data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
     metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
@@ -134,8 +138,8 @@ def verify_composio_webhook(
     }
 
     return VerifiedComposioEvent(
-        webhook_id=webhook_id[:240],
-        event_type=event_type[:160],
+        webhook_id=webhook_id,
+        event_type=event_type,
         payload_sha256=hashlib.sha256(raw_body).hexdigest(),
         webhook_version=webhook_version[:40] or "unknown",
         delivery_attempt=attempt,

@@ -53,9 +53,14 @@ def verify_composio_webhook(
     if abs(current - timestamp) > tolerance_seconds:
         raise ComposioWebhookVerificationError("composio_webhook_timestamp_outside_tolerance")
 
-    if not webhook_signature.startswith("v1,"):
-        raise ComposioWebhookVerificationError("composio_webhook_signature_version_invalid")
-    encoded_signature = webhook_signature[3:].strip()
+    signature_parts = webhook_signature.split(",", 1)
+    if len(signature_parts) == 2:
+        signature_version, encoded_signature = signature_parts
+        if signature_version.strip() != "v1":
+            raise ComposioWebhookVerificationError("composio_webhook_signature_version_invalid")
+    else:
+        encoded_signature = signature_parts[0]
+    encoded_signature = encoded_signature.strip()
     try:
         supplied_digest = base64.b64decode(encoded_signature, validate=True)
     except (ValueError, TypeError):

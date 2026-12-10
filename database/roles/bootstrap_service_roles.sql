@@ -23,6 +23,9 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_composio_executor') THEN
         CREATE ROLE nexora_composio_executor NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_composio_webhook') THEN
+        CREATE ROLE nexora_composio_webhook NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+    END IF;
 END
 $roles$;
 
@@ -32,6 +35,7 @@ ALTER ROLE nexora_email_draft_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROL
 ALTER ROLE nexora_readonly_analyst NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 ALTER ROLE nexora_funding_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 ALTER ROLE nexora_composio_executor NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+ALTER ROLE nexora_composio_webhook NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
@@ -41,7 +45,8 @@ BEGIN
     EXECUTE format(
         'GRANT CONNECT ON DATABASE %I TO nexora_twilio_intake, nexora_crm_api, '
         || 'nexora_email_draft_runtime, nexora_readonly_analyst, '
-        || 'nexora_funding_runtime, nexora_composio_executor',
+        || 'nexora_funding_runtime, nexora_composio_executor, '
+        || 'nexora_composio_webhook',
         current_database()
     );
 END
@@ -52,7 +57,8 @@ GRANT USAGE ON SCHEMA public TO
     nexora_email_draft_runtime,
     nexora_readonly_analyst,
     nexora_funding_runtime,
-    nexora_composio_executor;
+    nexora_composio_executor,
+    nexora_composio_webhook;
 
 -- Twilio can insert immutable inbound records and inspect only its idempotency key.
 GRANT SELECT (lead_id, source_system, source_event_id, request_fingerprint)
@@ -118,6 +124,8 @@ GRANT SELECT, INSERT, UPDATE ON
     agent_runs, communications, awards, payments
     TO nexora_funding_runtime;
 GRANT SELECT, INSERT ON activity_log TO nexora_funding_runtime;
+GRANT SELECT ON composio_webhook_events TO nexora_funding_runtime;
+GRANT UPDATE (status, processed_at, last_error_code) ON composio_webhook_events TO nexora_funding_runtime;
 GRANT SELECT, INSERT ON audit_events TO nexora_funding_runtime;
 GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq
     TO nexora_funding_runtime;
@@ -170,4 +178,4 @@ GRANT UPDATE (status, composio_connection_id, composio_tool_slug, arguments_sha2
 GRANT SELECT, INSERT ON execution_results TO nexora_composio_executor;
 
 REVOKE CREATE ON SCHEMA public FROM
-    nexora_funding_runtime, nexora_composio_executor;
+    nexora_funding_runtime, nexora_composio_executor, nexora_composio_webhook;

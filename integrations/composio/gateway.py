@@ -183,7 +183,7 @@ class ComposioExecutionGateway:
                 # toolkit slug, Composio user ID, provider token, or arbitrary account.
                 cursor.execute(
                     """
-                    SELECT toolkit_slug, composio_user_id, status
+                    SELECT toolkit_slug, composio_user_id, status, connected_account_id
                       FROM composio_connections
                      WHERE composio_connection_id = %s
                        AND organization_id = %s
@@ -203,6 +203,7 @@ class ComposioExecutionGateway:
                         "composio_connection_missing_inactive_or_out_of_scope",
                     )
                 composio_user_id = connection_row[1]
+                external_account_id = connection_row[3]
 
                 cursor.execute(
                     """
@@ -309,7 +310,7 @@ class ComposioExecutionGateway:
         try:
             response = self._client.execute(
                 tool_slug=action.tool_slug,
-                connected_account_id=self._get_external_account_id(connection_uuid),
+                connected_account_id=external_account_id,
                 user_id=composio_user_id,
                 arguments=validated_arguments,
                 version=action.version,
@@ -403,18 +404,6 @@ class ComposioExecutionGateway:
             result_digest,
         )
 
-    def _get_external_account_id(self, connection_uuid: UUID) -> str:
-        with self._connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT connected_account_id FROM composio_connections "
-                "WHERE composio_connection_id = %s AND status = 'active'",
-                (connection_uuid,),
-            )
-            row = cursor.fetchone()
-        if row is None:
-            raise RuntimeError("composio_connection_no_longer_active")
-        return row[0]
-
     def _block(
         self, cursor: Any, request_id: UUID, actor_id: str, action_key: str, reason: str
     ) -> ComposioExecutionResult:
@@ -436,7 +425,7 @@ class ComposioExecutionGateway:
             """
             UPDATE execution_requests
                SET status = 'reconciliation_required', last_error_code = %s
-             WHERE execution_request_id = %s AND status = 'running'
+             WHERE execution_request_id = %s AND status IN ('pending', 'running')
             """,
             (reason, request_id),
         )

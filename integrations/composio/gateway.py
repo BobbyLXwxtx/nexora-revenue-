@@ -167,9 +167,7 @@ class ComposioExecutionGateway:
                     raise ValueError("composio_idempotency_key_reused_with_different_request")
 
                 if stored_status != "pending":
-                    if stored_status == "running" or (
-                        stored_status == "pending" and attempted_at is not None
-                    ):
+                    if stored_status == "running":
                         return self._mark_reconciliation_required(
                             cursor,
                             request_uuid,
@@ -251,6 +249,7 @@ class ComposioExecutionGateway:
                        AND g.valid_from <= now()
                        AND (g.expires_at IS NULL OR g.expires_at > now())
                        AND r.revocation_id IS NULL
+                     FOR SHARE OF g
                     """,
                     (UUID(approval.authority_grant_id), approval.decided_by),
                 )
@@ -278,6 +277,7 @@ class ComposioExecutionGateway:
                        AND pva.effective_at <= now()
                      ORDER BY pva.effective_at DESC
                      LIMIT 1
+                     FOR SHARE OF pv
                     """,
                     (UUID(approval.policy_version_id),),
                 )

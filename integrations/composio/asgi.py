@@ -132,7 +132,11 @@ class ComposioWebhookASGI:
         if self._connection_factory is not None:
             return self._connection_factory(self._database_url)
         import psycopg
-        return psycopg.connect(self._database_url)
+        return psycopg.connect(
+            self._database_url,
+            connect_timeout=2,
+            options="-c statement_timeout=1500 -c lock_timeout=500",
+        )
 
     def _persist_event(self, event: VerifiedComposioEvent) -> bool:
         from psycopg.types.json import Jsonb

@@ -3,7 +3,7 @@ Date: 2026-12-09 (America/Edmonton)
 Status: One email sent; response pending.
 
 ## Sent message
-- Prospect: 3FAB Metal Manufacturing
+- Prospect: 3FAB Metal Manufacturing Ltd.
 - Recipient: sales@3fab.ca
 - Channel: Email (Gmail)
 - Sender mailbox: bobbylxjumpshot@gmail.com
@@ -37,8 +37,15 @@ bobbylxjumpshot@gmail.com
 
 If you do not want to receive further commercial emails from NEXORA, reply "unsubscribe".
 
-## Compliance note
-The recipient address was recorded in the prior research kit as a public business contact. Canada’s anti-spam regime requires a valid express or implied consent basis, sender identification/contact information and a working unsubscribe mechanism. For conspicuous-publication implied consent, confirm the address was published without a no-solicitation notice and that the message was relevant to the recipient’s business/role. Retain the source page and date checked as evidence. Do not send follow-up commercial messages unless a valid consent basis is documented; action any opt-out promptly.
+## Contact-source and compliance evidence
+- 3FAB official contact page: https://3fab.ca/contact-us/
+- Page visibly lists sales@3fab.ca as its email, shows a “Tell Us About Your Project” form, and invites contacts by email or phone. The reviewed page did not show a no-solicitation notice beside the address.
+- Official page reviewed: 2026-12-09; web search result retrieved the page content during the same date.
+- Relevance rationale: the message was directed to a manufacturing business and limited to a funding-research assessment for a defined equipment, productivity, technology or workforce-training project. Whether the particular offer is sufficiently relevant for the conspicuous-publication implied-consent provision is a fact-specific legal question, not conclusively determined here.
+- Preserve this source URL, capture date and message copy. Sender bears the burden of being able to demonstrate a valid consent basis under CASL.
+
+## CASL requirements and safeguards
+Canada’s anti-spam regime requires a valid express or implied consent basis, sender identification/contact information and a working unsubscribe mechanism. For conspicuous-publication implied consent, the sender must verify that the address was conspicuously published without a no-solicitation indication and that the message was relevant to the recipient’s business/role. No additional commercial message should be sent unless a valid consent basis is documented. Any opt-out must be actioned within the required period.
 
 Official guidance:
 - https://ised-isde.canada.ca/site/canada-anti-spam-legislation/en/getting-consent-send-email

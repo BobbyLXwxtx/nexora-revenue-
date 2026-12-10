@@ -17,6 +17,12 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_readonly_analyst') THEN
         CREATE ROLE nexora_readonly_analyst NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_funding_runtime') THEN
+        CREATE ROLE nexora_funding_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexora_composio_executor') THEN
+        CREATE ROLE nexora_composio_executor NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+    END IF;
 END
 $roles$;
 
@@ -24,6 +30,8 @@ ALTER ROLE nexora_twilio_intake NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHE
 ALTER ROLE nexora_crm_api NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 ALTER ROLE nexora_email_draft_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 ALTER ROLE nexora_readonly_analyst NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+ALTER ROLE nexora_funding_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
+ALTER ROLE nexora_composio_executor NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
 
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
@@ -32,7 +40,8 @@ DO $database_connect$
 BEGIN
     EXECUTE format(
         'GRANT CONNECT ON DATABASE %I TO nexora_twilio_intake, nexora_crm_api, '
-        || 'nexora_email_draft_runtime, nexora_readonly_analyst',
+        || 'nexora_email_draft_runtime, nexora_readonly_analyst, '
+        || 'nexora_funding_runtime, nexora_composio_executor',
         current_database()
     );
 END
@@ -41,7 +50,9 @@ GRANT USAGE ON SCHEMA public TO
     nexora_twilio_intake,
     nexora_crm_api,
     nexora_email_draft_runtime,
-    nexora_readonly_analyst;
+    nexora_readonly_analyst,
+    nexora_funding_runtime,
+    nexora_composio_executor;
 
 -- Twilio can insert immutable inbound records and inspect only its idempotency key.
 GRANT SELECT (lead_id, source_system, source_event_id, request_fingerprint)
@@ -97,3 +108,66 @@ REVOKE ALL ON policy_artifacts, policy_versions, approval_decisions,
 REVOKE CREATE ON SCHEMA public FROM
     nexora_twilio_intake, nexora_crm_api,
     nexora_email_draft_runtime, nexora_readonly_analyst;
+
+
+-- Funding Intelligence runtime owns business CRUD but cannot delete records,
+-- modify approvals, or execute external actions directly.
+GRANT SELECT, INSERT, UPDATE ON
+    organizations, funding_profiles, opportunities, opportunity_scores,
+    funding_pipeline, applications, documents, tasks, composio_connections,
+    agent_runs, communications, awards, payments
+    TO nexora_funding_runtime;
+GRANT SELECT, INSERT ON activity_log TO nexora_funding_runtime;
+GRANT SELECT, INSERT ON audit_events TO nexora_funding_runtime;
+GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq
+    TO nexora_funding_runtime;
+GRANT SELECT ON workflow_definitions, workflow_instances, workflow_transition_events,
+    approval_decisions, governance_authority_grants, governance_authority_revocations,
+    policy_versions, policy_version_activations
+    TO nexora_funding_runtime;
+
+-- The isolated Composio executor may execute only previously approved,
+-- policy-allowlisted requests. It cannot create or alter approvals/policies.
+GRANT SELECT ON organizations, composio_connections, workflow_definitions,
+    workflow_instances, approval_decisions, governance_authority_grants,
+    governance_authority_revocations, policy_versions, policy_version_activations
+    TO nexora_composio_executor;
+GRANT SELECT, INSERT ON execution_requests TO nexora_composio_executor;
+GRANT UPDATE (status, composio_connection_id, composio_tool_slug, arguments_sha256,
+              attempted_at, completed_at, last_error_code)
+    ON execution_requests TO nexora_composio_executor;
+GRANT SELECT, INSERT ON execution_results TO nexora_composio_executor;
+GRANT SELECT, INSERT ON agent_runs TO nexora_composio_executor;
+GRANT UPDATE (status, output_summary, error_code, completed_at, retry_count)
+    ON agent_runs TO nexora_composio_executor;
+GRANT SELECT, INSERT ON activity_log, audit_events TO nexora_composio_executor;
+GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq
+    TO nexora_composio_executor;
+
+-- No runtime can delete funding records or mutate the append-only activity ledger.
+REVOKE DELETE, TRUNCATE ON
+    organizations, funding_profiles, opportunities, opportunity_scores,
+    funding_pipeline, applications, documents, tasks, composio_connections,
+    agent_runs, communications, awards, payments, activity_log
+    FROM nexora_funding_runtime, nexora_composio_executor;
+REVOKE UPDATE, DELETE, TRUNCATE ON activity_log
+    FROM nexora_funding_runtime, nexora_composio_executor;
+
+-- No integration runtime can alter approvals, policy versions, workflow definitions,
+-- workflow instances, governance authority, or immutable audit/event history.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON
+    policy_artifacts, policy_versions, approval_decisions,
+    governance_change_proposals, policy_version_activations,
+    governance_authority_grants, governance_authority_revocations,
+    workflow_definitions, workflow_instances, workflow_transition_events,
+    execution_requests, execution_results
+    FROM nexora_funding_runtime, nexora_composio_executor;
+-- Re-apply only the narrow executor writes granted above.
+GRANT SELECT, INSERT ON execution_requests TO nexora_composio_executor;
+GRANT UPDATE (status, composio_connection_id, composio_tool_slug, arguments_sha256,
+              attempted_at, completed_at, last_error_code)
+    ON execution_requests TO nexora_composio_executor;
+GRANT SELECT, INSERT ON execution_results TO nexora_composio_executor;
+
+REVOKE CREATE ON SCHEMA public FROM
+    nexora_funding_runtime, nexora_composio_executor;

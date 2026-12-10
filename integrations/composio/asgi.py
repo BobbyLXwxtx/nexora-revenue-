@@ -14,6 +14,10 @@ from integrations.composio.webhooks import (
 )
 
 
+class ComposioWebhookIdReuseError(ValueError):
+    """A stable webhook ID was reused for a different signed event."""
+
+
 class ComposioWebhookDisabledASGI:
     async def __call__(self, scope, receive, send) -> None:
         if scope.get("type") != "http":
@@ -104,6 +108,9 @@ class ComposioWebhookASGI:
 
         try:
             result = await asyncio.to_thread(self._persist_event, event)
+        except ComposioWebhookIdReuseError:
+            await _respond(send, 409, {"error": "webhook_id_payload_conflict"})
+            return
         except Exception:
             # 5xx intentionally asks Composio to redeliver; webhook-id deduplicates retries.
             await _respond(send, 503, {"error": "webhook_queue_unavailable"})
@@ -181,7 +188,9 @@ class ComposioWebhookASGI:
                         if existing is None:
                             raise RuntimeError("composio_webhook_duplicate_lookup_failed")
                         if existing[0].strip() != event.payload_sha256 or existing[1] != event.event_type:
-                            raise ValueError("composio_webhook_id_reused_with_different_payload")
+                            raise ComposioWebhookIdReuseError(
+                                "composio_webhook_id_reused_with_different_payload"
+                            )
                         return True
 
                     audit_id = uuid4()

@@ -60,8 +60,8 @@ Composio webhook
 - `fit_score` is an evidence-based eligibility/strategic fit score from 0–100. It is not a probability of award.
 - `win_probability` and `success_probability` remain NULL until a versioned, evaluated and calibrated model is supported by enough verified outcome data. Database checks reject probability values without model version and validation timestamp.
 - Effort and competition scores have independent meanings and evidence. Competition is not guessed from fit.
-- Every opportunity requires a source identity, source URL and source-check timestamp before it can be marked open. Human-verified status additionally requires a verifier. Missing or unknown eligibility criteria remain unknown; agents cannot silently infer them.
-- Every score records the funding-profile version, model/score version, evidence references, missing information, confidence and explanation.
+- PostgreSQL enforces a source URL and source-check timestamp before an opportunity can be marked open. Human-verified status additionally requires a verifier. Missing or unknown eligibility criteria remain unknown; agents cannot silently infer them.
+- Every score records the funding-profile version, model/score version, evidence references, missing information, confidence and explanation. A fit score is never a predicted award probability.
 - Winning/award patterns are built only from verified award and rejection outcomes, not from unverified notices or synthetic records.
 
 ## Pipeline lifecycle
@@ -123,7 +123,7 @@ Composio documents retry delivery for failed webhook responses and stable webhoo
 
 ## Data and security boundaries
 
-- Organization contact PII is encrypted at the application boundary; keyed HMAC fingerprints support exact lookup without exposing plaintext.
+- The schema provides ciphertext columns and an HMAC lookup column for organization contact details, but the encryption/decryption, key-management, rotation and field-access adapter is not implemented or tested. Do not write plaintext contact PII or enable organization-contact writes until that adapter is in place.
 - Provider credentials live only in Composio. NEXORA stores `connected_account_id`, toolkit slug, Composio user identity and status.
 - Documents table stores external file IDs, URLs and metadata only. Actual content remains in Google Drive, OneDrive/SharePoint, Dropbox or another user-authorised provider through Composio.
 - Communications store provider message IDs, thread IDs, direction, status and approval reference; avoid storing full email/message bodies.

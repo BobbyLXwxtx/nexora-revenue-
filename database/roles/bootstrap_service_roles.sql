@@ -116,6 +116,13 @@ REVOKE CREATE ON SCHEMA public FROM
     nexora_email_draft_runtime, nexora_readonly_analyst;
 
 
+-- Signed webhook ingress inserts only a minimal verified event envelope.
+GRANT SELECT, INSERT ON composio_webhook_events TO nexora_composio_webhook;
+GRANT INSERT ON activity_log TO nexora_composio_webhook;
+GRANT SELECT, INSERT ON audit_events TO nexora_composio_webhook;
+GRANT USAGE, SELECT ON SEQUENCE audit_events_chain_position_seq
+    TO nexora_composio_webhook;
+
 -- Funding Intelligence runtime owns business CRUD but cannot delete records,
 -- modify approvals, or execute external actions directly.
 GRANT SELECT, INSERT, UPDATE ON

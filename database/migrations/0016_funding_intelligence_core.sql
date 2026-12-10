@@ -110,6 +110,7 @@ CREATE TABLE opportunities (
         status NOT IN ('open', 'closing_soon') OR (
             verification_status IN ('source_checked', 'human_verified')
             AND source_url IS NOT NULL
+            AND source_url ~* '^https://'
             AND length(trim(source_url)) > 0
             AND source_checked_at IS NOT NULL
         )
